@@ -35,8 +35,14 @@ async function gatewayWith(options?: {
   const accounts = options?.accounts ?? ['acc1']
   const config = makeConfig()
   config.gateway.apiKey = KEY
-  config.pool.order = options?.poolOrder
-  config.pool.enabled = options?.poolEnabled !== false
+  config.regions.cn = {
+    ...config.regions.cn,
+    pool: {
+      ...config.regions.cn.pool,
+      enabled: options?.poolEnabled !== false,
+      ...options?.poolOrder === undefined ? {} : { order: options.poolOrder },
+    },
+  }
   config.defaultRegion = options?.defaultRegion ?? 'auto'
   if (options?.enabledModelIds !== undefined) config.regions.cn = { ...config.regions.cn, enabledModelIds: options.enabledModelIds }
   if (options?.imageModelIds !== undefined) config.regions.cn = { ...config.regions.cn, imageModelIds: options.imageModelIds }

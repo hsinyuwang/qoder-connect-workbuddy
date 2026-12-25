@@ -74,3 +74,43 @@ test('loadConfig without ensureApiKey never writes or invents a key', async () =
     await home.cleanup()
   }
 })
+
+test('per-region pool & automation switches are independent; legacy top-level values seed both regions', () => {
+  const migrated = normalizeConfig({
+    pool: { enabled: false, creditFloor: 7, mode: 'manual', order: ['a'], selected: ['a'] },
+    accounts: { autoCheckin: true, autoRedeemGrowth: true, autoActivateToday: false, earlyRefresh: false },
+    // global overrides only creditFloor; its other switches inherit the legacy values
+    regions: { global: { pool: { creditFloor: 3 } } },
+  })
+  assert.equal(migrated.regions.cn.pool.enabled, false)
+  assert.equal(migrated.regions.cn.pool.creditFloor, 7)
+  assert.equal(migrated.regions.cn.pool.mode, 'manual')
+  assert.deepEqual(migrated.regions.cn.pool.order, ['a'])
+  assert.deepEqual(migrated.regions.cn.pool.selected, ['a'])
+  assert.equal(migrated.regions.cn.autoCheckin, true)
+  assert.equal(migrated.regions.cn.growthRedeem, true)
+  assert.equal(migrated.regions.cn.growthActivity, false)
+  assert.equal(migrated.regions.cn.refreshCredentials, false)
+  assert.equal(migrated.regions.global.pool.enabled, false)
+  assert.equal(migrated.regions.global.pool.creditFloor, 3)
+  assert.equal(migrated.regions.global.pool.mode, 'manual')
+  assert.equal(migrated.regions.global.autoCheckin, true)
+  assert.equal(migrated.regions.global.refreshCredentials, false)
+  // A fresh config gives each region its own defaults.
+  const fresh = normalizeConfig({})
+  assert.equal(fresh.regions.cn.pool.creditFloor, 0)
+  assert.equal(fresh.regions.cn.pool.enabled, true)
+  assert.equal(fresh.regions.cn.refreshCredentials, true)
+  assert.equal(fresh.regions.cn.growthRedeem, false)
+  // Region-specific values override legacy seeds independently.
+  const split = normalizeConfig({
+    pool: { enabled: true },
+    regions: { cn: { pool: { enabled: false }, autoCheckin: true, growthRedeem: true }, global: { pool: { enabled: true }, growthRedeem: false } },
+  })
+  assert.equal(split.regions.cn.pool.enabled, false)
+  assert.equal(split.regions.global.pool.enabled, true)
+  assert.equal(split.regions.cn.autoCheckin, true)
+  assert.equal(split.regions.global.autoCheckin, false)
+  assert.equal(split.regions.cn.growthRedeem, true)
+  assert.equal(split.regions.global.growthRedeem, false)
+})

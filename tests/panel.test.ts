@@ -84,23 +84,46 @@ test('applyPanelSet validates, persists, hot-applies and guards revisions', asyn
     const snap0 = await buildSnapshot(fx.ctx)
     const revision = snap0['revision'] as string
     const result = await applyPanelSet(fx.ctx, {
-      'pool.enabled': true,
-      'pool.creditFloor': 5,
-      'pool.mode': 'manual',
-      'pool.order': ['acc2', 'acc1'],
-      'pool.selected': ['acc2'],
+      'regions.cn.pool.enabled': true,
+      'regions.cn.pool.creditFloor': 5,
+      'regions.cn.pool.mode': 'manual',
+      'regions.cn.pool.order': ['acc2', 'acc1'],
+      'regions.cn.pool.selected': ['acc2'],
+      'regions.cn.autoCheckin': true,
+      'regions.cn.growthRedeem': true,
+      'regions.cn.growthActivity': true,
+      'regions.cn.refreshCredentials': false,
       'regions.cn.enabledModelIds': ['fast-model'],
       'regions.cn.imageModelIds': ['fast-model'],
       'regions.cn.contextBudgets': { 'fast-model': 200000 },
-      'accounts.autoCheckin': true,
       'request.keepPromptLast': true,
       'gateway.autoStart': false,
     }, revision)
-    assert.equal(result.changed.length, 11)
+    assert.equal(result.changed.length, 14)
     assert.deepEqual(result.needsRestart, ['request.keepPromptLast'])
 
     // In-memory config + stacks hot-applied:
-    assert.equal(fx.config.pool.creditFloor, 5)
+    assert.equal(fx.config.regions.cn.pool.creditFloor, 5)
+    assert.equal(fx.config.regions.cn.pool.mode, 'manual')
+    assert.deepEqual(fx.config.regions.cn.pool.selected, ['acc2'])
+    assert.equal(fx.config.regions.cn.autoCheckin, true)
+    assert.equal(fx.config.regions.cn.growthRedeem, true)
+    assert.equal(fx.config.regions.cn.growthActivity, true)
+    assert.equal(fx.config.regions.cn.refreshCredentials, false)
+    // 国内版 changes must NOT leak into 国际版: the other region keeps its own values.
+    assert.equal(fx.config.regions.global.pool.creditFloor, 0)
+    assert.equal(fx.config.regions.global.pool.mode, 'auto')
+    assert.equal(fx.config.regions.global.autoCheckin, false)
+    assert.equal(fx.config.regions.global.growthRedeem, false)
+    assert.equal(fx.config.regions.global.growthActivity, false)
+    assert.equal(fx.config.regions.global.refreshCredentials, true)
+    // Changing 国际版 does not touch 国内版 either.
+    const globalSet = await applyPanelSet(fx.ctx, { 'regions.global.pool.creditFloor': 9, 'regions.global.growthRedeem': true }, result.snapshot['revision'] as string)
+    assert.equal(fx.config.regions.global.pool.creditFloor, 9)
+    assert.equal(fx.config.regions.global.growthRedeem, true)
+    assert.equal(fx.config.regions.cn.pool.creditFloor, 5)
+    assert.equal(fx.config.regions.cn.growthRedeem, true)
+    const snapAfterGlobal = globalSet.snapshot
     assert.deepEqual(fx.stacks.cn.models().map(model => model.id), ['fast-model'])
     assert.equal(fx.stacks.cn.imageInputAllowed('fast-model'), true)
     assert.equal(fx.stacks.cn.imageInputAllowed('deepseek-v4.1-flash'), false)
@@ -108,11 +131,14 @@ test('applyPanelSet validates, persists, hot-applies and guards revisions', asyn
 
     // Persisted to disk and reloadable:
     const onDisk = await loadConfig({ ensureApiKey: false })
-    assert.equal(onDisk.pool.enabled, true)
-    assert.equal(onDisk.pool.creditFloor, 5)
-    assert.equal(onDisk.pool.mode, 'manual')
-    assert.deepEqual(onDisk.pool.selected, ['acc2'])
-    assert.equal(onDisk.accounts.autoCheckin, true)
+    assert.equal(onDisk.regions.cn.pool.enabled, true)
+    assert.equal(onDisk.regions.cn.pool.creditFloor, 5)
+    assert.equal(onDisk.regions.cn.pool.mode, 'manual')
+    assert.deepEqual(onDisk.regions.cn.pool.selected, ['acc2'])
+    assert.equal(onDisk.regions.cn.autoCheckin, true)
+    assert.equal(onDisk.regions.global.pool.creditFloor, 9)
+    assert.equal(onDisk.regions.global.growthRedeem, true)
+    assert.equal(onDisk.regions.global.autoCheckin, false)
     assert.equal(onDisk.request.keepPromptLast, true)
     assert.equal(onDisk.gateway.autoStart, false)
     assert.deepEqual(onDisk.regions.cn.enabledModelIds, ['fast-model'])
@@ -121,10 +147,10 @@ test('applyPanelSet validates, persists, hot-applies and guards revisions', asyn
     assert.equal(onDisk.gateway.apiKey, fx.config.gateway.apiKey)
 
     // New snapshot carries a new revision; stale revision is rejected.
-    const snap1 = result.snapshot
+    const snap1 = snapAfterGlobal
     assert.notEqual(snap1['revision'], revision)
     await assert.rejects(
-      () => applyPanelSet(fx.ctx, { 'accounts.autoCheckin': false }, revision),
+      () => applyPanelSet(fx.ctx, { 'regions.cn.autoCheckin': false }, revision),
       (error: unknown) => error instanceof OpError && error.code === 'revision_conflict' && error.status === 409,
     )
 
@@ -133,25 +159,27 @@ test('applyPanelSet validates, persists, hot-applies and guards revisions', asyn
       'regions.cn.enabledModelIds': null,
       'regions.cn.imageModelIds': null,
       'regions.cn.contextBudgets': null,
-      'pool.order': null,
-      'pool.selected': null,
+      'regions.cn.pool.order': null,
+      'regions.cn.pool.selected': null,
     }, snap1['revision'] as string)
     assert.deepEqual(fx.stacks.cn.models().map(model => model.id), ['fast-model', 'deepseek-v4.1-flash', 'free-model'])
     assert.equal(fx.stacks.cn.imageInputAllowed('free-model'), true)
-    assert.equal(fx.config.pool.order, undefined)
-    assert.equal(fx.config.pool.selected, undefined)
+    assert.equal(fx.config.regions.cn.pool.order, undefined)
+    assert.equal(fx.config.regions.cn.pool.selected, undefined)
     assert.equal(cleared.needsRestart.length, 0)
 
     // Rejections:
     const current = (await buildSnapshot(fx.ctx))['revision'] as string
     await assert.rejects(() => applyPanelSet(fx.ctx, { 'gateway.port': 9999 }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
-    await assert.rejects(() => applyPanelSet(fx.ctx, { 'pool.creditFloor': -1 }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
-    await assert.rejects(() => applyPanelSet(fx.ctx, { 'pool.mode': 'random' }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
+    await assert.rejects(() => applyPanelSet(fx.ctx, { 'regions.cn.pool.creditFloor': -1 }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
+    await assert.rejects(() => applyPanelSet(fx.ctx, { 'regions.cn.pool.mode': 'random' }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
+    await assert.rejects(() => applyPanelSet(fx.ctx, { 'regions.global.autoCheckin': 'yes' }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
+    await assert.rejects(() => applyPanelSet(fx.ctx, { 'pool.enabled': false }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
     await assert.rejects(() => applyPanelSet(fx.ctx, { 'request.channelPerturbation': 'maybe' }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
     await assert.rejects(() => applyPanelSet(fx.ctx, { 'regions.mars.enabled': true }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
     await assert.rejects(() => applyPanelSet(fx.ctx, 'not-an-object', current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
     // A rejected call must not have written anything.
-    assert.equal((await loadConfig({ ensureApiKey: false })).pool.creditFloor, 5)
+    assert.equal((await loadConfig({ ensureApiKey: false })).regions.cn.pool.creditFloor, 5)
   } finally {
     fx.home.restore()
     await fx.home.cleanup()
@@ -252,17 +280,24 @@ test('panel tabs do not duplicate the same settings (each control has one home)'
   const ensureCapDraft = functionBody(html, 'ensureCapDraft')
   const buildCapPatch = functionBody(html, 'buildCapPatch')
 
-  // 账号池开关 / 排序模式 / 4 个自动任务开关 belong to the 账号 tab only.
-  for (const key of ['pool.enabled', 'pool.mode', 'accounts.autoCheckin', 'accounts.autoRedeemGrowth', 'accounts.autoActivateToday', 'accounts.earlyRefresh']) {
+  // 账号池开关 / 排序模式 / 自动任务 / 积分安全线 are per-region and belong to the 账号 tab only.
+  for (const key of ['.pool.enabled', 'pool.mode', '.autoCheckin', '.refreshCredentials', '.growthRedeem', '.growthActivity', 'pool.creditFloor']) {
     assert.ok(accounts.includes(key), `账号 tab should own ${key}`)
     assert.equal(capabilities.includes(key), false, `能力 tab must not duplicate ${key}`)
     assert.equal(ensureCapDraft.includes(key), false, `能力 draft must not carry ${key}`)
     assert.equal(buildCapPatch.includes(key), false, `能力 patch must not carry ${key}`)
   }
   // 能力 tab still owns its own fields.
-  for (const key of ['gateway.autoStart', 'defaultRegion', 'regions.cn.enabled', 'regions.global.enabled', 'pool.creditFloor', 'request.keepPromptLast', 'request.channelPerturbation', 'request.wireProfile', 'request.usageIdentity', 'request.sessionTitleModel']) {
+  for (const key of ['gateway.autoStart', 'defaultRegion', 'regions.cn.enabled', 'regions.global.enabled', 'request.keepPromptLast', 'request.channelPerturbation', 'request.wireProfile', 'request.usageIdentity', 'request.sessionTitleModel']) {
     assert.ok(capabilities.includes(key), `能力 tab should own ${key}`)
   }
+  // Daily check-in is a mainland-only feature; its switch/button only render for region === 'cn'.
+  assert.ok(accounts.includes("region === 'cn'"))
+  // Pool membership / manual order are read & written per region as well.
+  assert.ok(functionBody(html, 'selectedAccountIds').includes('regionCfg.pool'))
+  assert.ok(html.includes("['regions.' + S.region + '.pool.selected']"))
+  assert.ok(html.includes("['regions.' + S.region + '.pool.mode']"))
+  assert.ok(html.includes("['regions.' + region + '.pool.creditFloor']"))
   // Base URL / API Key / JSON copy live in the 接入 tab only.
   assert.equal(capabilities.includes('Base URL</dt>'), false)
   assert.equal(capabilities.includes('API Key</dt>'), false)
@@ -276,6 +311,8 @@ test('panel tabs do not duplicate the same settings (each control has one home)'
   assert.equal(tabs.includes("'capabilities'"), true)
   // 诊断 is read-only and no longer repeats the editable auto-task switches.
   assert.equal(diagnostics.includes('accounts.auto'), false)
+  assert.equal(diagnostics.includes('cfg.pool'), false)
+  assert.equal(diagnostics.includes('cfg.accounts'), false)
 
   // 接入 tab model picker starts with nothing selected; the user ticks what to copy.
   const setupSelection = functionBody(html, 'setupSelectionFor')

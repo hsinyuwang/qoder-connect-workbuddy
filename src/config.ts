@@ -27,6 +27,23 @@ export const DEFAULT_GATEWAY_HOST = '127.0.0.1'
 /** Prefix of the generated local API key (recognizable as "not an upstream token"). */
 export const LOCAL_KEY_PREFIX = 'wbw-'
 
+/** One region's account-pool policy (independent for 国内版 and 国际版). */
+export interface WorkBuddyRegionPoolConfig {
+  /** Whether this region's account pool is active. */
+  enabled: boolean
+  /** Minimum credits an account must have to be picked (0 = no floor). */
+  creditFloor: number
+  /** Ranking mode: auto (rank) or manual (follow `order`). */
+  mode: 'auto' | 'manual'
+  /** Manual account order. */
+  order?: string[]
+  /**
+   * Accounts checked into this region's pool (participate in rotation / batch
+   * actions). ABSENT = all listed accounts; the sentinel `__none__` means none.
+   */
+  selected?: string[]
+}
+
 export interface WorkBuddyRegionConfig {
   /** Whether this region's models are offered by the gateway and MCP tools. */
   enabled: boolean
@@ -47,6 +64,16 @@ export interface WorkBuddyRegionConfig {
    * `supportsImages` flag; a present array restricts image input to its ids.
    */
   imageModelIds?: string[]
+  /** This region's account-pool settings. */
+  pool: WorkBuddyRegionPoolConfig
+  /** Claim the daily check-in reward automatically (国内版 only; ignored for 国际版). */
+  autoCheckin: boolean
+  /** Redeem claimable growth streak tiers automatically. */
+  growthRedeem: boolean
+  /** Light today's "active" heatmap cell automatically. */
+  growthActivity: boolean
+  /** Refresh renewable credentials inside the early-refresh window. */
+  refreshCredentials: boolean
 }
 
 export interface QoderWorkBuddyConfig {
@@ -138,13 +165,33 @@ function stringList(value: unknown): string[] | undefined {
   return out.length === 0 ? undefined : out
 }
 
-function parseRegionConfig(value: unknown): WorkBuddyRegionConfig {
+function baseRegionConfig(): WorkBuddyRegionConfig {
+  return {
+    enabled: true,
+    pool: { enabled: true, creditFloor: 0, mode: 'auto' },
+    autoCheckin: false,
+    growthRedeem: false,
+    growthActivity: false,
+    refreshCredentials: true,
+  }
+}
+
+function parseRegionConfig(
+  value: unknown,
+  legacyPool: { enabled: boolean; creditFloor: number; mode: 'auto' | 'manual'; order?: string[]; selected?: string[] } = { enabled: true, creditFloor: 0, mode: 'auto' },
+  legacyFlags: { autoCheckin: boolean; growthRedeem: boolean; growthActivity: boolean; refreshCredentials: boolean } = { autoCheckin: false, growthRedeem: false, growthActivity: false, refreshCredentials: true },
+): WorkBuddyRegionConfig {
   const raw = isRecord(value) ? value : {}
   const accountId = typeof raw['accountId'] === 'string' && raw['accountId'] !== '' ? raw['accountId'] : undefined
   const budgets = stringRecord(raw['contextBudgets'])
   const disabled = stringList(raw['disabledModels']) ?? []
   const enabledModels = stringList(raw['enabledModelIds'])
   const imageModels = stringList(raw['imageModelIds'])
+  const rawPool = isRecord(raw['pool']) ? raw['pool'] : {}
+  const order = stringList(rawPool['order']) ?? legacyPool.order
+  const selected = stringList(rawPool['selected']) ?? legacyPool.selected
+  const poolModeRaw = rawPool['mode']
+  const poolMode: 'auto' | 'manual' = poolModeRaw === 'manual' ? 'manual' : poolModeRaw === 'auto' ? 'auto' : legacyPool.mode
   return {
     enabled: bool(raw['enabled'], true),
     ...accountId === undefined ? {} : { accountId },
@@ -152,6 +199,17 @@ function parseRegionConfig(value: unknown): WorkBuddyRegionConfig {
     ...disabled.length === 0 ? {} : { disabledModels: disabled },
     ...enabledModels === undefined ? {} : { enabledModelIds: enabledModels },
     ...imageModels === undefined ? {} : { imageModelIds: imageModels },
+    pool: {
+      enabled: bool(rawPool['enabled'], legacyPool.enabled),
+      creditFloor: Math.max(0, num(rawPool['creditFloor'], legacyPool.creditFloor)),
+      mode: poolMode,
+      ...order === undefined ? {} : { order },
+      ...selected === undefined ? {} : { selected },
+    },
+    autoCheckin: bool(raw['autoCheckin'], legacyFlags.autoCheckin),
+    growthRedeem: bool(raw['growthRedeem'], legacyFlags.growthRedeem),
+    growthActivity: bool(raw['growthActivity'], legacyFlags.growthActivity),
+    refreshCredentials: bool(raw['refreshCredentials'], legacyFlags.refreshCredentials),
   }
 }
 
@@ -170,7 +228,7 @@ export function defaultConfig(): QoderWorkBuddyConfig {
       autoStart: true,
     },
     defaultRegion: 'auto',
-    regions: { cn: { enabled: true }, global: { enabled: true } },
+    regions: { cn: baseRegionConfig(), global: baseRegionConfig() },
     pool: { enabled: true, creditFloor: 0, mode: 'auto' },
     accounts: {
       autoCheckin: false,
@@ -211,6 +269,22 @@ export function normalizeConfig(value: unknown): QoderWorkBuddyConfig {
   const order = stringList(pool['order'])
   const selected = stringList(pool['selected'])
   const poolMode: QoderWorkBuddyConfig['pool']['mode'] = pool['mode'] === 'manual' ? 'manual' : 'auto'
+  // Existing configs stored the pool / automation switches once at the top
+  // level; they seed both regions so each region starts with the user's
+  // current choices and can then be edited independently.
+  const legacyPool = {
+    enabled: bool(pool['enabled'], defaults.pool.enabled),
+    creditFloor: Math.max(0, num(pool['creditFloor'], 0)),
+    mode: poolMode,
+    ...order === undefined ? {} : { order },
+    ...selected === undefined ? {} : { selected },
+  }
+  const legacyFlags = {
+    autoCheckin: bool(accounts['autoCheckin'], defaults.accounts.autoCheckin),
+    growthRedeem: bool(accounts['autoRedeemGrowth'], defaults.accounts.autoRedeemGrowth),
+    growthActivity: bool(accounts['autoActivateToday'], defaults.accounts.autoActivateToday),
+    refreshCredentials: bool(accounts['earlyRefresh'], defaults.accounts.earlyRefresh),
+  }
 
   return {
     version: 1,
@@ -222,8 +296,8 @@ export function normalizeConfig(value: unknown): QoderWorkBuddyConfig {
     },
     defaultRegion,
     regions: {
-      cn: parseRegionConfig(regions['cn']),
-      global: parseRegionConfig(regions['global']),
+      cn: parseRegionConfig(regions['cn'], legacyPool, legacyFlags),
+      global: parseRegionConfig(regions['global'], legacyPool, legacyFlags),
     },
     pool: {
       enabled: bool(pool['enabled'], defaults.pool.enabled),

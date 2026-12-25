@@ -1,4 +1,4 @@
-# qoder-connect-workbuddy
+﻿# qoder-connect-workbuddy
 
 <p><b>把本机登录的 WorkBuddy 模型（国内版与国际版）接入 Qoder：用 WorkBuddy 的积分消耗 Qoder 里的模型调用。</b></p>
 
@@ -6,7 +6,7 @@
 [`dsh-connect-workbuddy`](https://github.com/dingminhua/dsh-connect-workbuddy) 移植并适配：
 
 - **本地 OpenAI 兼容网关**（`http://127.0.0.1:17890/v1`）：在 Qoder 的「设置 → 模型 → 自定义（OpenAI Compatible / Chat Completions API）」里把 WorkBuddy 模型添加为自定义模型后，**Qoder 内的对话/Agent 任务直接由 WorkBuddy 模型完成，账单走 WorkBuddy 积分**（倍率 0 的免费模型不扣积分）。
-- **设置面板（应用型插件 UI）**：与 dsh 版设置卡同款的页面配置——顶部 5 个分区：**账号 / 接入 / 能力 / 诊断 / 统计**，分「国内版 / 国际版」两个 tab；账号池开关与自动任务、逐账号勾选/积分/有效期进度条/测试/删除/设为当前、浏览器 OAuth 加账号、复制 Base URL / API Key / 模型 Model ID、模型清单与积分倍率/上下文/图片/思考档位、能力配置（网关、区域、积分安全线、请求行为）、只读诊断、积分与请求统计。
+- **设置面板（应用型插件 UI）**：与 dsh 版设置卡同款的页面配置——顶部 5 个分区：**账号 / 接入 / 能力 / 诊断 / 统计**，分「国内版 / 国际版」两个 tab；账号池与自动任务开关（两区各自独立：启用账号池 / 排序模式 / 积分安全线 / 每天自动签到（国内版）/ 自动刷新登录 / 自动兑换成长奖励 / 自动点亮「今日活跃」）、逐账号勾选/积分/有效期进度条/测试/删除/设为当前、浏览器 OAuth 加账号、复制 Base URL / API Key / 模型 Model ID、模型清单与积分倍率/上下文/图片/思考档位、能力配置（网关、区域、请求行为）、只读诊断、积分与请求统计。
 - **MCP 工具**（10 个）与 **6 个面板专用工具**：让 Qoder Agent 在对话中按需调用 WorkBuddy 模型/积分/搜索/生图/生视频/签到/福利/账号切换；面板页面通过同一 MCP Server 读写配置。
 - **斜杠命令**：`/workbuddy`、`/workbuddy-credits`、`/workbuddy-models`。
 - **技能**：`workbuddy`（教 Agent 何时用哪个工具、成本与错误处理）。
@@ -134,9 +134,9 @@ curl http://127.0.0.1:17890/health
 
 | 分区 | 内容 |
 | --- | --- |
-| 账号 | **账号池与自动任务开关的唯一编辑处（即时生效）**：启用账号池 / 每天自动签到 / 自动刷新即将过期的登录 / 自动兑换成长奖励 / 自动点亮「今日活跃」与说明、当前使用；「本池包含的账号」：全选/全不选、自动排序/手动排序、签到勾选的账号、兑换勾选的账号、点亮勾选的账号、测试勾选的账号、+ 登录多账号（浏览器 OAuth）、重新检测账号、清除冷却；每行账号：勾选框、可用状态/最近测试、剩余天数进度条与续期日、剩余积分、设为当前/取消当前、测试、删除（二次确认） |
+| 账号 | **账号池与自动任务开关的唯一编辑处（按区域独立、即时生效）**：启用账号池 / 每天自动签到（仅国内版显示）/ 自动刷新即将过期的登录 / 自动兑换成长奖励 / 自动点亮「今日活跃」、积分安全线（creditFloor）、当前使用；「本池包含的账号」：全选/全不选、自动排序/手动排序、签到勾选的账号（仅国内版）/ 兑换勾选的账号 / 点亮勾选的账号 / 测试勾选的账号、+ 登录多账号（浏览器 OAuth）、重新检测账号、清除冷却；每行账号：勾选框、可用状态/最近测试、剩余天数进度条与续期日、剩余积分、设为当前/取消当前、测试、删除（二次确认）。国内版与国际版各存各的开关，互不影响 |
 | 接入 | 直接显示并一键复制 Qoder 自定义模型所需全部参数（无需命令行）：**Base URL**、「复制」按钮；**API Key** 默认打码，点「显示 API Key / 复制 API Key」才从插件读取明文（仅本机网关密钥）；**模型选择表格**（默认全不选；「↻ 刷新模型目录」+ 目录状态/最近错误提示；勾选模型 → 「复制勾选的 Model ID」/逐行「复制」，并列出名称·倍率、上下文窗口、视觉开关、思考档位供填写模型能力）；复制接入参数 JSON、MCP 工具表、命令行速查 |
-| 能力 | 网关状态/监听地址/自动启动（Base URL 与 API Key 在「接入」tab）、默认区域与区域开关、账号池积分安全线、请求行为（keepPromptLast、频道扰动策略、wireProfile、usageIdentity、sessionTitleModel）——草稿保存；账号池开关/排序模式与自动任务在「账号」tab |
+| 能力 | 网关状态/监听地址/自动启动（Base URL 与 API Key 在「接入」tab）、默认区域与区域开关、请求行为（keepPromptLast、频道扰动策略、wireProfile、usageIdentity、sessionTitleModel）——草稿保存；账号池（开关/排序/积分安全线/账号勾选）与自动任务按区域在「账号」tab |
 | 诊断 | 只读事实表（版本、家目录、区域、上游域名、账号数/当前使用、账号池、目录状态与最近错误、请求统计、网关）＋账号冷却/探测记录＋配置原文（不含 API Key）＋一键复制诊断信息 |
 | 统计 | 剩余积分合计/3天内到期、请求/成功/失败/换号/已计积分（持久化，网关自定义模型请求与 MCP 调用均计入）、各账号剩余积分与套餐明细（剩余>0、月度/到期/重置时间）、按模型统计 |
 
@@ -223,25 +223,23 @@ WorkBuddy
     "cn": {
       "enabled": true,
       "accountId": "…",
-    "enabledModelIds": [],      // 启用模型白名单；缺省/空 = 全部（派生时若全部失效回退完整目录）
+      "enabledModelIds": [],      // 启用模型白名单；缺省/空 = 全部（派生时若全部失效回退完整目录）
       "imageModelIds": [],        // 图片输入开关；缺省 = 信任上游 supportsImages
       "contextBudgets": {},       // 每模型上下文预算覆盖 { modelId: tokens }
-      "disabledModels": []
+      "disabledModels": [],
+      "pool": {                   // 本区域账号池（国内版 / 国际版各自独立）
+        "enabled": true,          // 启用账号池自动换号
+        "creditFloor": 0,         // 低于此积分的账号不参与排队（0 = 不设门槛）
+        "mode": "auto",           // auto（自动排序）| manual（按 order 手动排序）
+        "order": ["…"],           // 可选：手动账号顺序
+        "selected": ["…"]         // 可选：勾选参与池轮换/批量操作的账号；缺省 = 全部；["__none__"] = 全不选
+      },
+      "autoCheckin": false,       // 每天自动签到（仅国内版执行）
+      "growthRedeem": false,      // 自动兑换成长奖励（两区各自独立）
+      "growthActivity": false,    // 自动点亮「今日活跃」（两区各自独立，会消耗少量积分）
+      "refreshCredentials": true  // 自动刷新即将过期的可续期登录（两区各自独立）
     },
-    "global": { "enabled": true }
-  },
-  "pool": {
-    "enabled": true,               // 账号池自动换号
-    "creditFloor": 0,              // 低于此积分的账号不参与排队（0 = 不设门槛）
-    "mode": "auto",                // auto（自动排序）| manual（按 order 手动排序）
-    "order": ["…", "…"],           // 可选：手动账号顺序
-    "selected": ["…"]              // 可选：面板勾选参与池轮换/批量操作的账号；缺省 = 全部；["__none__"] = 全不选
-  },
-  "accounts": {
-    "autoCheckin": false,          // 每天自动签到（网关后台任务）
-    "autoRedeemGrowth": false,     // 自动兑换成长奖励
-    "autoActivateToday": false,    // 自动点亮「今日活跃」（会消耗少量积分）
-    "earlyRefresh": true           // 自动刷新即将过期的可续期登录
+    "global": { "enabled": true } // 国际版同样拥有自己的 pool / autoCheckin / growthRedeem / growthActivity / refreshCredentials
   },
   "request": {
     "keepPromptLast": false,       // 把尾部注入块移到真实输入之前（用量页「请求」列对齐）
@@ -254,7 +252,9 @@ WorkBuddy
 }
 ```
 
-配置热生效：`gateway.apiKey`、`defaultRegion`、`regions.*`（开关/指定账号/启用模型/图片开关/上下文预算）、`pool.*`、`accounts.*` 在网关下一次请求或轮询即生效；
+> 兼容旧配置：顶层单份 `pool` / `accounts` 字段仍可读取；首次加载时会将其中的开关值复制给国内版与国际版作为初始值，之后两区各存各的（`regions.<region>.pool` / `autoCheckin` / `growthRedeem` / `growthActivity` / `refreshCredentials`），修改一个区域不会影响另一个。
+
+配置热生效：`gateway.apiKey`、`defaultRegion`、`regions.*`（开关/指定账号/启用模型/图片开关/上下文预算/区域账号池与自动任务）在网关下一次请求或轮询即生效；
 `gateway.port/host` 需修改 config.json 并 `stop` 后 `start`；`request.*` 在面板保存后标注「重启网关后生效」。
 
 ## 数据位置与隐私
@@ -295,7 +295,7 @@ WorkBuddy
 ```bash
 node scripts/build.mjs          # src/*.ts → lib/*.js（零依赖：Node 内置 stripTypeScriptTypes）
 node scripts/build.mjs --check  # 校验 lib/ 与 src/ 同步
-node scripts/run-tests.mjs      # 41 个测试（config / gateway / MCP / panel / ops / plugin-login / usage-stats；全部使用假上游且与真实凭据隔离）
+node scripts/run-tests.mjs      # 42 个测试（config / gateway / MCP / panel / ops / plugin-login / usage-stats；全部使用假上游且与真实凭据隔离）
 node scripts/check-pii.mjs      # 隐私扫描（发布门禁）
 ```
 
@@ -343,7 +343,7 @@ node scripts/check-pii.mjs      # 隐私扫描（发布门禁）
 
 仓库内置两个工作流（`.github/workflows/`）：
 
-- **CI**（`ci.yml`）：push 到 `main` / PR 时跑 `build --check`、41 个测试、隐私扫描与插件校验。
+- **CI**（`ci.yml`）：push 到 `main` / PR 时跑 `build --check`、42 个测试、隐私扫描与插件校验。
 - **Release**（`release.yml`）：
   - 推送 `v*` tag → 校验三处版本号一致且 tag 等于 `v<version>`，构建、测试、打包
     `qoder-connect-workbuddy-<version>.zip` 与 `SHA256SUMS`，用 `CHANGELOG.md` 对应版本段落

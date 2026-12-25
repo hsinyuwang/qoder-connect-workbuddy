@@ -1,5 +1,14 @@
 # 更新日志
 
+## 0.2.13
+
+- 对照原项目：**账号池与自动任务开关改为按区域（国内版 / 国际版）各自独立**，修改国内版不再连带修改国际版：
+  - `regions.<cn|global>.pool`：`enabled`（启用账号池）、`creditFloor`（积分安全线）、`mode`（自动/手动排序）、`order`（手动顺序）、`selected`（本池勾选的账号）
+  - `regions.<cn|global>.autoCheckin`（每天自动签到，仅国内版显示并执行）、`growthRedeem`（自动兑换成长奖励）、`growthActivity`（自动点亮「今日活跃」）、`refreshCredentials`（自动刷新即将过期的登录）
+  - 旧配置顶层单份 `pool` / `accounts` 字段自动作为两区初始值迁移，之后互不影响；网关热加载与面板「设置」保存均按区域生效
+  - 面板：账号 tab 的账号池开关/自动任务/积分安全线（从能力 tab 移入）/全选/排序/单个勾选全部读写当前区域；国际版隐藏国内版专属的「每天自动签到」与「签到勾选的账号」；诊断页展示当前区域账号池；能力 tab 不再包含积分安全线
+- 新增/更新测试：`regions.cn` 与 `regions.global` 开关互不影响、旧配置迁移、面板保存与 MCP `workbuddy_panel_set` 区域路径校验。
+
 ## 0.2.12
 
 - 请求/积分统计改为**持久化共享计数**（`~/.qoder-connect-workbuddy/usage-stats.json`，跨进程文件锁保护）：

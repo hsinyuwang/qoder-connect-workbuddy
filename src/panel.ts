@@ -297,9 +297,9 @@ export async function buildSnapshot(ctx: PanelContext): Promise<Record<string, u
 // ---------------------------------------------------------------------------
 
 const REQUEST_KEYS = new Set(['keepPromptLast', 'channelPerturbation', 'usageIdentity', 'wireProfile', 'sessionTitleModel'])
-const POOL_KEYS = new Set(['enabled', 'creditFloor', 'mode', 'order', 'selected'])
-const ACCOUNT_FLAG_KEYS = new Set(['autoCheckin', 'autoRedeemGrowth', 'autoActivateToday', 'earlyRefresh'])
-const REGION_KEYS = new Set(['enabled', 'accountId', 'enabledModelIds', 'imageModelIds', 'contextBudgets', 'disabledModels'])
+const REGION_POOL_KEYS = new Set(['enabled', 'creditFloor', 'mode', 'order', 'selected'])
+const REGION_FLAG_KEYS = new Set(['autoCheckin', 'growthRedeem', 'growthActivity', 'refreshCredentials'])
+const REGION_KEYS = new Set(['enabled', 'accountId', 'enabledModelIds', 'imageModelIds', 'contextBudgets', 'disabledModels', ...REGION_FLAG_KEYS])
 
 function asStringArray(value: unknown, key: string, allowNull: boolean): string[] | null {
   if (value === null || value === undefined) {
@@ -355,31 +355,28 @@ export async function applyPanelSet(
       pushChanged(key)
       continue
     }
-    if (parts[0] === 'accounts' && parts.length === 2 && ACCOUNT_FLAG_KEYS.has(parts[1]!)) {
-      if (typeof value !== 'boolean') throw new OpError(`${key} must be a boolean`, 'invalid_args', 400)
-      ;(next.accounts as unknown as Record<string, boolean>)[parts[1]!] = value
-      pushChanged(key)
-      continue
-    }
-    if (parts[0] === 'pool' && parts.length === 2 && POOL_KEYS.has(parts[1]!)) {
-      const field = parts[1]!
+    if (parts[0] === 'regions' && parts.length === 4 && parts[2] === 'pool') {
+      const region = normalizeRegionTouched(parts[1], key)
+      const field = parts[3]!
+      if (!REGION_POOL_KEYS.has(field)) throw new OpError(`unknown setting: ${key}`, 'invalid_args', 400)
+      const target = next.regions[region].pool as unknown as Record<string, unknown>
       if (field === 'enabled') {
         if (typeof value !== 'boolean') throw new OpError(`${key} must be a boolean`, 'invalid_args', 400)
-        next.pool.enabled = value
+        target['enabled'] = value
       } else if (field === 'creditFloor') {
         if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw new OpError(`${key} must be a non-negative number`, 'invalid_args', 400)
-        next.pool.creditFloor = value
+        target['creditFloor'] = value
       } else if (field === 'mode') {
         if (value !== 'auto' && value !== 'manual') throw new OpError(`${key} must be auto | manual`, 'invalid_args', 400)
-        next.pool.mode = value
+        target['mode'] = value
       } else if (field === 'order') {
         const order = asStringArray(value, key, true)
-        if (order === null || order.length === 0) delete next.pool.order
-        else next.pool.order = order
+        if (order === null || order.length === 0) delete target['order']
+        else target['order'] = order
       } else if (field === 'selected') {
         const selected = asStringArray(value, key, true)
-        if (selected === null || selected.length === 0) delete next.pool.selected
-        else next.pool.selected = selected
+        if (selected === null || selected.length === 0) delete target['selected']
+        else target['selected'] = selected
       }
       pushChanged(key)
       continue
@@ -442,6 +439,9 @@ export async function applyPanelSet(
         } else {
           throw new OpError(`${key} must be an object of { modelId: number } or null`, 'invalid_args', 400)
         }
+      } else if (REGION_FLAG_KEYS.has(field)) {
+        if (typeof value !== 'boolean') throw new OpError(`${key} must be a boolean`, 'invalid_args', 400)
+        target[field] = value
       }
       pushChanged(key)
       continue
@@ -456,7 +456,6 @@ export async function applyPanelSet(
     for (const region of REGIONS) {
       stacks[region].applyRegionConfig(next.regions[region])
       stacks[region].selectAccount(next.regions[region].accountId)
-      stacks[region].applyPoolConfig(next.pool)
     }
   }
   return {

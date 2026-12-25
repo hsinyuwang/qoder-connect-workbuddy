@@ -172,9 +172,9 @@ export interface StackOptions {
     wireProfile?: 'balanced' | 'conservative'
     channelPerturbation?: 'off' | 'failure' | 'always'
   }
-  /** Account-pool policy (config.pool). */
+  /** Legacy fallback for the pool policy when regionConfig.pool is absent. */
   pool?: { enabled?: boolean; creditFloor?: number; order?: readonly string[]; mode?: 'auto' | 'manual'; selected?: readonly string[] }
-  /** Region switch + explicit selection. */
+  /** Region switch + explicit selection + this region's pool/automation preferences. */
   regionConfig?: WorkBuddyRegionConfig
   /** Whether renewable credentials inside the early-refresh window may refresh (live read). */
   earlyRefreshEnabled?: () => boolean
@@ -228,12 +228,22 @@ export class WorkBuddyStack {
     this.region = options.region
     this.logger = options.logger ?? { warn: () => undefined, error: () => undefined }
     this.channelPerturbation = options.request?.channelPerturbation ?? 'failure'
-    this.poolEnabled = options.pool?.enabled !== false
-    this.creditFloor = options.pool?.creditFloor ?? 0
-    this.poolOrder = options.pool?.order
-    this.poolMode = options.pool?.mode === 'manual' ? 'manual' : 'auto'
-    this.poolSelected = options.pool?.selected
-    this.regionConfig = options.regionConfig ?? { enabled: true }
+    const regionConfig: WorkBuddyRegionConfig = options.regionConfig ?? {
+      enabled: true,
+      pool: {
+        enabled: options.pool?.enabled !== false,
+        creditFloor: options.pool?.creditFloor ?? 0,
+        mode: options.pool?.mode === 'manual' ? 'manual' : 'auto',
+        ...options.pool?.order === undefined ? {} : { order: [...options.pool.order] },
+        ...options.pool?.selected === undefined ? {} : { selected: [...options.pool.selected] },
+      },
+      autoCheckin: false,
+      growthRedeem: false,
+      growthActivity: false,
+      refreshCredentials: true,
+    }
+    this.regionConfig = regionConfig
+    this.applyPoolConfig(regionConfig.pool)
     this.catalogTtlMs = options.catalogTtlMs ?? 10 * 60_000
     this.failoverGapMs = options.failoverGapMs ?? FAILOVER_ACCOUNT_GAP_MS
 
@@ -248,7 +258,7 @@ export class WorkBuddyStack {
     this.store = options.store ?? new WorkBuddyCredentialStore({
       region: options.region,
       refresh: credential => this.client.refreshToken(credential),
-      earlyRefreshEnabled: options.earlyRefreshEnabled ?? (() => true),
+      earlyRefreshEnabled: options.earlyRefreshEnabled ?? (() => this.regionConfig.refreshCredentials !== false),
     })
     this.catalog = options.catalog ?? new WorkBuddyCatalog(options.region)
     if (this.regionConfig.accountId !== undefined) {
@@ -263,15 +273,16 @@ export class WorkBuddyStack {
   /** Apply a changed per-region config without rebuilding the stack. */
   applyRegionConfig(next: WorkBuddyRegionConfig): void {
     this.regionConfig = next
+    if (next.pool !== undefined) this.applyPoolConfig(next.pool)
   }
 
   /** Apply a changed pool policy (panel save / config hot reload). */
-  applyPoolConfig(pool: { enabled?: boolean; creditFloor?: number; order?: readonly string[]; mode?: 'auto' | 'manual'; selected?: readonly string[] }): void {
-    this.poolEnabled = pool.enabled !== false
-    this.creditFloor = pool.creditFloor ?? 0
-    this.poolOrder = pool.order
-    this.poolMode = pool.mode === 'manual' ? 'manual' : 'auto'
-    this.poolSelected = pool.selected
+  applyPoolConfig(pool: { enabled?: boolean; creditFloor?: number; order?: readonly string[]; mode?: 'auto' | 'manual'; selected?: readonly string[] } | undefined): void {
+    this.poolEnabled = pool?.enabled !== false
+    this.creditFloor = pool?.creditFloor ?? 0
+    this.poolOrder = pool?.order
+    this.poolMode = pool?.mode === 'manual' ? 'manual' : 'auto'
+    this.poolSelected = pool?.selected
   }
 
   regionEnabled(): boolean {

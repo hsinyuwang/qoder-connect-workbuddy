@@ -145,7 +145,7 @@ const App = {
     })
     return this.request('ui/initialize', {
       protocolVersion: '2026-01-26',
-      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.2.12' },
+      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.2.13' },
       appCapabilities: {},
     }).then((result) => {
       this.hostContext = (result && result.hostContext) || {}
@@ -361,7 +361,6 @@ function ensureCapDraft() {
       'gateway.autoStart': snap.gateway.autoStart,
       'regions.cn.enabled': c.regions.cn.enabled !== false,
       'regions.global.enabled': c.regions.global.enabled !== false,
-      'pool.creditFloor': c.pool.creditFloor,
       'request.keepPromptLast': c.request.keepPromptLast,
       'request.channelPerturbation': c.request.channelPerturbation,
       'request.usageIdentity': c.request.usageIdentity,
@@ -421,7 +420,8 @@ function render() {
  * 账号 tab
  * ------------------------------------------------------------------ */
 function selectedAccountIds(r, accounts) {
-  const selected = (S.snapshot.config.pool && S.snapshot.config.pool.selected) || null
+  const regionCfg = ((S.snapshot.config.regions || {})[S.region]) || {}
+  const selected = (regionCfg.pool && regionCfg.pool.selected) || null
   if (selected === null || selected.length === 0) return accounts.map(a => a.id)
   if (selected.includes('__none__')) return []
   return accounts.filter(a => selected.includes(a.id)).map(a => a.id)
@@ -442,7 +442,8 @@ function viewAccounts() {
   const region = S.region
   const r = snap.regions[region]
   const cfg = snap.config
-  const flags = cfg.accounts
+  const regionCfg = (cfg.regions || {})[region] || {}
+  const pool = regionCfg.pool || { enabled: true, creditFloor: 0, mode: 'auto' }
   const accounts = r.accounts || []
   const selection = new Set(selectedAccountIds(r, accounts))
   const checkedCount = accounts.filter(a => selection.has(a.id)).length
@@ -458,17 +459,25 @@ function viewAccounts() {
   // 账号池 card
   html += '<section class="card"><div class="card-title">账号池 <span class="sub">免费模型并非无限量：上游按单次请求体积与负载限流。</span><span class="spacer"></span>' +
     '<span class="pill">当前使用：' + esc(r.selectedName || (r.accountId ? String(r.accountId).slice(0, 8) + '…' : '自动选择')) + '</span></div>'
-  html += toggleRow('pool.enabled', flags.poolEnabledDisplay = cfg.pool.enabled, '启用账号池',
+  html += '<div class="hint">以下开关只作用于当前区域（' + REGION_LABEL[region] + '），修改国内版不会影响国际版。</div>'
+  html += toggleRow('regions.' + region + '.pool.enabled', pool.enabled !== false, '启用账号池',
     '开启：由账号池为每次请求挑号；只有可换号的失败才换下一个——请求本身不合法、模型繁忙、平台排队、渠道校验这四类不换（换号只会为同一个拒绝白烧一次配额）。关闭：你选的账号服务每一次请求，失败如实报错。')
-  html += toggleRow('accounts.autoCheckin', flags.autoCheckin, '每天自动签到',
-    '开启：插件在后台为勾选进池的账号领取每日签到，一天一次。它先读状态、已签到的不重复领取，所以重启也不会多领。关闭：不点按钮就什么都不会发生。漏一天会断连签。')
-  html += toggleRow('accounts.earlyRefresh', flags.earlyRefresh, '自动刷新即将过期的登录',
+  if (region === 'cn') {
+    html += toggleRow('regions.' + region + '.autoCheckin', regionCfg.autoCheckin === true, '每天自动签到',
+      '开启：插件在后台为勾选进池的账号领取每日签到，一天一次。它先读状态、已签到的不重复领取，所以重启也不会多领。关闭：不点按钮就什么都不会发生。漏一天会断连签。')
+  }
+  html += toggleRow('regions.' + region + '.refreshCredentials', regionCfg.refreshCredentials !== false, '自动刷新即将过期的登录',
     '作用于插件登录的账号。开启：可续期登录距到期不足 5 天，或不足自身寿命四分之一（取更早者）时，使用该账号会提前刷新；后台轮次只检查可续期的池成员。关闭：不提前刷新，到期或遇到鉴权失败时才续期。')
-  html += toggleRow('accounts.autoRedeemGrowth', flags.autoRedeemGrowth, '自动兑换成长奖励',
+  html += toggleRow('regions.' + region + '.growthRedeem', regionCfg.growthRedeem === true, '自动兑换成长奖励',
     '开启：插件每天为池内每个账号兑换上游标记为可领的连签档位，已领的档位跳过，因此重复运行不会重复写。国内版与国际版均可用。')
-  html += toggleRow('accounts.autoActivateToday', flags.autoActivateToday, '自动点亮「今日活跃」',
+  html += toggleRow('regions.' + region + '.growthActivity', regionCfg.growthActivity === true, '自动点亮「今日活跃」',
     '开启：插件每天通过控制台会话为池内每个账号发一条简短对话，点亮「今日活跃」。这会消耗少量积分；今日已活跃的账号不会发。国内版与国际版均可用。')
-  html += '<div class="hint">今日：' + (accounts.length === 0 ? '暂无账号' : todayChecked + ' / ' + accounts.length + ' 个账号已签（以最近一次测试/签到结果为准）') + '</div>'
+  html += '<div class="row-tools"><label class="toggle-label" for="pool-credit-floor">积分安全线（creditFloor）</label>' +
+    '<input id="pool-credit-floor" type="number" min="0" step="1" data-pool-floor="' + esc(region) + '" value="' + esc(pool.creditFloor ?? 0) + '" style="width:96px">' +
+    '<span class="faint">低于此剩余积分的账号不参与排队；0 = 不设门槛（修改后失焦/回车保存）</span></div>'
+  if (region === 'cn') {
+    html += '<div class="hint">今日：' + (accounts.length === 0 ? '暂无账号' : todayChecked + ' / ' + accounts.length + ' 个账号已签（以最近一次测试/签到结果为准）') + '</div>'
+  }
   html += '</section>'
 
   // 账号列表 card
@@ -476,11 +485,11 @@ function viewAccounts() {
     '<span class="muted">已选 ' + checkedCount + ' / ' + accounts.length + '</span>' +
     '<button class="btn small" data-action="select-all-accounts">全选</button>' +
     '<button class="btn small" data-action="select-none-accounts">全不选</button>' +
-    '<button class="btn small' + ((cfg.pool.mode || 'auto') === 'auto' ? ' primary' : '') + '" data-action="sort-auto">自动排序</button>' +
-    '<button class="btn small' + ((cfg.pool.mode || 'auto') === 'manual' ? ' primary' : '') + '" data-action="sort-manual">手动排序</button></div>'
+    '<button class="btn small' + ((pool.mode || 'auto') === 'auto' ? ' primary' : '') + '" data-action="sort-auto">自动排序</button>' +
+    '<button class="btn small' + ((pool.mode || 'auto') === 'manual' ? ' primary' : '') + '" data-action="sort-manual">手动排序</button></div>'
 
   html += '<div class="row-tools">' +
-    '<button class="btn primary" data-action="batch-checkin" ' + (checkedCount === 0 || S.busy ? 'disabled' : '') + '>签到勾选的账号</button>' +
+    (region === 'cn' ? '<button class="btn primary" data-action="batch-checkin" ' + (checkedCount === 0 || S.busy ? 'disabled' : '') + '>签到勾选的账号</button>' : '') +
     '<button class="btn" data-action="batch-redeem" ' + (checkedCount === 0 || S.busy ? 'disabled' : '') + '>兑换勾选的账号</button>' +
     '<button class="btn" data-action="batch-activate" ' + (checkedCount === 0 || S.busy ? 'disabled' : '') + '>点亮勾选的账号</button>' +
     '<button class="btn" data-action="batch-probe" ' + (checkedCount === 0 || S.busy ? 'disabled' : '') + '>测试勾选的账号</button>' +
@@ -575,7 +584,7 @@ function viewCapabilities() {
   const v = d.values
   const gw = snap.gateway
   let html = ''
-  html += '<div class="hint">此页修改是草稿：点击底部 <b>保存</b> 后写入 <code class="inline">' + esc(snap.plugin.home) + '\\config.json</code> 并立即热加载区域设置；请求行为在下一次网关请求起生效。「账号池」开关与自动任务开关在「账号」tab 即时生效。</div>'
+  html += '<div class="hint">此页修改是草稿：点击底部 <b>保存</b> 后写入 <code class="inline">' + esc(snap.plugin.home) + '\\config.json</code> 并立即热加载区域设置；请求行为在下一次网关请求起生效。账号池、自动任务与积分安全线在「账号」tab 按区域即时生效。</div>'
   html += '<section class="card"><div class="card-title">Qoder 接入（本地 OpenAI 兼容网关）</div>' +
     '<dl class="kv">' +
       '<dt>网关状态</dt><dd><span class="dot ' + (gw.running ? 'ok' : 'warn') + '"></span> ' + (gw.running ? '运行中' : '未运行（MCP / SessionStart 钩子或命令行 start 启动）') + '</dd>' +
@@ -592,11 +601,6 @@ function viewCapabilities() {
     '<div>' + toggleRowCap('regions.cn.enabled', v['regions.cn.enabled'], '启用国内版供应商', '关闭后国内版模型从 /v1/models 与 MCP 工具中撤下；账号、积分与目录保留，重新开启即恢复。') + '</div>' +
     '<div>' + toggleRowCap('regions.global.enabled', v['regions.global.enabled'], '启用国际版供应商', '同上，作用于国际版（global/ 前缀模型）。') + '</div>' +
     '</section>'
-
-  html += '<section class="card"><div class="card-title">账号池策略 <span class="sub">「启用账号池」与排序模式（自动/手动）在「账号」tab 设置；修改后在下一次请求起生效</span></div>' +
-    '<div class="field-grid">' +
-      '<div class="field"><label>积分安全线（creditFloor）</label><input type="number" min="0" step="1" data-cap="pool.creditFloor" value="' + esc(v['pool.creditFloor']) + '"><span class="cap">低于此剩余积分的账号不参与排队；0 = 不设门槛。积分用尽/低于门槛的账号会先停用，直到余额回升。</span></div>' +
-    '</div></section>'
 
   html += '<section class="card"><div class="card-title">请求行为 <span class="sub">修改后在下一次请求起生效</span></div>' +
     toggleRowCap('request.keepPromptLast', v['request.keepPromptLast'], '把注入块移到真实输入之前（keepPromptLast）', '修正 WorkBuddy 用量页「请求」列把附加上下文记成用户输入的问题；只调整消息顺序，不删除内容。') +
@@ -626,7 +630,6 @@ function buildCapPatch(draft) {
     'gateway.autoStart': snap.gateway.autoStart,
     'regions.cn.enabled': snap.config.regions.cn.enabled !== false,
     'regions.global.enabled': snap.config.regions.global.enabled !== false,
-    'pool.creditFloor': snap.config.pool.creditFloor,
     'request.keepPromptLast': snap.config.request.keepPromptLast,
     'request.channelPerturbation': snap.config.request.channelPerturbation,
     'request.usageIdentity': snap.config.request.usageIdentity,
@@ -636,10 +639,6 @@ function buildCapPatch(draft) {
   const patch = {}
   for (const [key, value] of Object.entries(draft.values)) {
     let next = value
-    if (key === 'pool.creditFloor') {
-      next = Number(value)
-      if (!Number.isFinite(next) || next < 0) next = 0
-    }
     if (key === 'request.wireProfile' && next === '') next = null
     if (base[key] !== next) patch[key] = next
   }
@@ -654,6 +653,8 @@ function viewDiagnostics() {
   const region = S.region
   const r = snap.regions[region]
   const cfg = snap.config
+  const regionCfg = (cfg.regions || {})[region] || {}
+  const regionPool = regionCfg.pool || { enabled: true, creditFloor: 0, mode: 'auto' }
   const cat = r.catalog || {}
   const stats = r.stats || {}
   let html = ''
@@ -665,7 +666,7 @@ function viewDiagnostics() {
       '<dt>当前区域 / 状态</dt><dd>' + REGION_LABEL[region] + ' · ' + (r.enabled ? '已启用' : '已停用') + '</dd>' +
       '<dt>上游域名</dt><dd>' + esc(r.upstream || '') + '</dd>' +
       '<dt>账号数 / 当前使用</dt><dd>' + r.accounts.length + ' 个 · ' + esc(r.selectedName || (r.accountId ? r.accountId.slice(0, 8) + '…' : '自动选择')) + '</dd>' +
-      '<dt>账号池</dt><dd>' + (cfg.pool.enabled ? '开启' : '关闭') + ' · 排序 ' + esc(cfg.pool.mode || 'auto') + ' · 安全线 ' + esc(cfg.pool.creditFloor) + '</dd>' +
+      '<dt>账号池</dt><dd>' + (regionPool.enabled !== false ? '开启' : '关闭') + ' · 排序 ' + esc(regionPool.mode || 'auto') + ' · 安全线 ' + esc(regionPool.creditFloor ?? 0) + '</dd>' +
       '<dt>模型目录</dt><dd>' + (cat.live ? '实时' : '静态快照') + ' · ' + (r.models || []).length + ' 个模型 · 刷新于 ' + fmtDateTime(cat.fetchedAtMs) + '</dd>' +
       '<dt>目录最近错误</dt><dd>' + (cat.error ? '<span class="err">' + esc(String(cat.error).slice(0, 300)) + '</span>' : '无') + '</dd>' +
       '<dt>请求统计</dt><dd>请求 ' + (stats.requests || 0) + ' · 成功 ' + (stats.successes || 0) + ' · 失败 ' + (stats.failures || 0) + ' · 换号 ' + (stats.failovers || 0) + ' · 已计积分 ' + fmtNum(stats.credits || 0) + '</dd>' +
@@ -896,19 +897,21 @@ viewEl.addEventListener('click', (event) => {
   }
   if (action === 'copy-diagnostics') { copyText(buildDiagnosticsText()); return }
 
-  if (action === 'select-all-accounts') { void saveConfig({ 'pool.selected': null }); return }
+  if (action === 'select-all-accounts') { void saveConfig({ ['regions.' + S.region + '.pool.selected']: null }); return }
   if (action === 'select-none-accounts') {
     // "None checked" is represented by an explicit list containing a sentinel we never store:
     // pool.selected = [] means "none" (normalizeConfig drops empty arrays, so we use a single
     // never-matching id-free marker through `pool.selected: ['']`? no — see server: [] is dropped).
-    void saveConfig({ 'pool.selected': ['__none__'] })
+    void saveConfig({ ['regions.' + S.region + '.pool.selected']: ['__none__'] })
     return
   }
-  if (action === 'sort-auto') { void saveConfig({ 'pool.mode': 'auto' }); return }
+  if (action === 'sort-auto') { void saveConfig({ ['regions.' + S.region + '.pool.mode']: 'auto' }); return }
   if (action === 'sort-manual') {
     const order = r.accounts.map(a => a.id)
-    const patch = { 'pool.mode': 'manual' }
-    if (order.length > 0) patch['pool.order'] = (S.snapshot.config.pool.order && S.snapshot.config.pool.order.length > 0) ? S.snapshot.config.pool.order : order
+    const regionCfg = (S.snapshot.config.regions || {})[S.region] || {}
+    const savedOrder = (regionCfg.pool && regionCfg.pool.order) || []
+    const patch = { ['regions.' + S.region + '.pool.mode']: 'manual' }
+    if (order.length > 0) patch['regions.' + S.region + '.pool.order'] = savedOrder.length > 0 ? savedOrder : order
     void saveConfig(patch)
     return
   }
@@ -968,7 +971,15 @@ viewEl.addEventListener('change', (event) => {
     const next = checked.includes(id) ? checked.filter(x => x !== id) : [...checked, id]
     const all = r.accounts.map(a => a.id)
     const allChecked = all.every(x => next.includes(x))
-    void saveConfig({ 'pool.selected': allChecked ? null : (next.length === 0 ? ['__none__'] : next) })
+    void saveConfig({ ['regions.' + S.region + '.pool.selected']: allChecked ? null : (next.length === 0 ? ['__none__'] : next) })
+    return
+  }
+  if (target.dataset.poolFloor !== undefined) {
+    const region = target.dataset.poolFloor
+    let value = Number(target.value)
+    if (!Number.isFinite(value) || value < 0) value = 0
+    value = Math.floor(value)
+    void saveConfig({ ['regions.' + region + '.pool.creditFloor']: value })
     return
   }
   if (target.dataset.setupModel !== undefined) {

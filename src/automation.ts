@@ -249,9 +249,10 @@ const AUTOMATION_INTERVAL_MS = 20 * 60_000
 const AUTOMATION_FIRST_RUN_MS = 8_000
 
 /**
- * Start the periodic care tasks inside the gateway daemon. `config.accounts`
- * is read on every tick, so toggling a flag in the panel takes effect without
- * a restart. Returns a stop function.
+ * Start the periodic care tasks inside the gateway daemon. The switches live
+ * in each region's own config (`regions.<region>.*`) and are read on every
+ * tick, so toggling a flag in the panel takes effect without a restart —
+ * editing 国内版 never changes 国际版. Returns a stop function.
  */
 export function startAutomationScheduler(
   config: QoderWorkBuddyConfig,
@@ -263,39 +264,48 @@ export function startAutomationScheduler(
 
   const tick = async (): Promise<void> => {
     if (stopped || running) return
-    const flags = config.accounts ?? { autoCheckin: false, autoRedeemGrowth: false, autoActivateToday: false, earlyRefresh: true }
-    if (!flags.autoCheckin && !flags.autoRedeemGrowth && !flags.autoActivateToday) return
+    const enabledActions = (region: WorkBuddyRegion): { checkin: boolean; redeem: boolean; activate: boolean } => {
+      const rc = config.regions[region]
+      return {
+        // Daily check-in exists only for the mainland region.
+        checkin: region === 'cn' && rc.autoCheckin === true,
+        redeem: rc.growthRedeem === true,
+        activate: rc.growthActivity === true,
+      }
+    }
+    if (!(['cn', 'global'] as const).some(region => {
+      const flags = enabledActions(region)
+      return flags.checkin || flags.redeem || flags.activate
+    })) return
     running = true
     try {
       const state = await readState()
-      const pending: Array<{ action: AutomationAction; option: Partial<SweepOptions> }> = []
-      if (flags.autoCheckin) pending.push({ action: 'checkin', option: { checkin: true } })
-      if (flags.autoRedeemGrowth) pending.push({ action: 'redeem-growth', option: { redeemGrowth: true } })
-      if (flags.autoActivateToday) pending.push({ action: 'activate-today', option: { activateToday: true } })
-
-      // Per action, collect accounts that have not been handled today yet.
-      for (const { action, option } of pending) {
-        const accountIds: string[] = []
-        for (const region of ['cn', 'global'] as const) {
-          if (config.regions[region].enabled === false) continue
-          let accounts
-          try {
-            accounts = await stacks[region].accounts()
-          } catch {
-            continue
-          }
-          for (const account of accounts) {
-            if (account.enterprise && action === 'checkin') continue
-            if (state.done[stateKey(action, region, account.id)] !== undefined) continue
-            accountIds.push(account.id)
-          }
+      for (const region of ['cn', 'global'] as const) {
+        if (config.regions[region].enabled === false) continue
+        const flags = enabledActions(region)
+        const pending: Array<{ action: AutomationAction; option: Partial<SweepOptions> }> = []
+        if (flags.checkin) pending.push({ action: 'checkin', option: { checkin: true } })
+        if (flags.redeem) pending.push({ action: 'redeem-growth', option: { redeemGrowth: true } })
+        if (flags.activate) pending.push({ action: 'activate-today', option: { activateToday: true } })
+        if (pending.length === 0) continue
+        let accounts
+        try {
+          accounts = await stacks[region].accounts()
+        } catch {
+          continue
         }
-        if (accountIds.length === 0) continue
-        const results = await runSweep(config, stacks, logger, { ...option, accountIds })
-        for (const entry of results) {
-          // Only terminal outcomes are marked done: failures retry next tick.
-          if (entry.ok) {
-            state.done[stateKey(entry.action, entry.region, entry.accountId)] = { atMs: Date.now(), status: entry.status }
+        for (const { action, option } of pending) {
+          const accountIds = accounts
+            .filter(account => !(action === 'checkin' && account.enterprise))
+            .filter(account => state.done[stateKey(action, region, account.id)] === undefined)
+            .map(account => account.id)
+          if (accountIds.length === 0) continue
+          const results = await runSweep(config, stacks, logger, { ...option, region, accountIds })
+          for (const entry of results) {
+            // Only terminal outcomes are marked done: failures retry next tick.
+            if (entry.ok) {
+              state.done[stateKey(entry.action, entry.region, entry.accountId)] = { atMs: Date.now(), status: entry.status }
+            }
           }
         }
       }

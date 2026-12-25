@@ -399,7 +399,6 @@ export async function startGateway(options: GatewayOptions): Promise<GatewayHand
       for (const region of ['cn', 'global'] as const) {
         stacks[region].applyRegionConfig(fresh.regions[region])
         stacks[region].selectAccount(fresh.regions[region].accountId)
-        stacks[region].applyPoolConfig(fresh.pool)
       }
     } catch {
       // A torn or invalid edit keeps the previous in-memory configuration.
