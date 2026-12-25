@@ -145,7 +145,7 @@ const App = {
     })
     return this.request('ui/initialize', {
       protocolVersion: '2026-01-26',
-      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.2.15' },
+      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.2.16' },
       appCapabilities: {},
     }).then((result) => {
       this.hostContext = (result && result.hostContext) || {}
@@ -222,7 +222,7 @@ function applyHostContext(context) {
 const REGIONS = ['cn', 'global']
 const REGION_LABEL = { cn: '国内版', global: '国际版' }
 const TABS = [
-  ['accounts', '账号'], ['setup', '接入'], ['capabilities', '能力'], ['diagnostics', '诊断'], ['stats', '统计'],
+  ['accounts', '账号'], ['setup', '接入'], ['capabilities', '能力'], ['diagnostics', '诊断'], ['stats', '统计'], ['update', '更新'],
 ]
 const S = {
   snapshot: null,
@@ -423,6 +423,7 @@ function render() {
   else if (S.tab === 'capabilities') html = viewCapabilities()
   else if (S.tab === 'diagnostics') html = viewDiagnostics()
   else if (S.tab === 'stats') html = viewStats()
+  else if (S.tab === 'update') html = viewUpdate()
   else html = viewSetup()
   view.innerHTML = html
 }
@@ -834,15 +835,24 @@ function viewSetup() {
        ['login [--region cn|global]', '浏览器 OAuth 登录新账号（可重复登录多账号）'],
        ['logout [--region cn|global]', '清除插件保存的登录凭据'],
        ['checkin [--claim] / benefits [--claim]', '每日签到、福利活动（默认只读）'],
-       ['update [--check] [--force] [--dir <dir>]', '从 GitHub Releases 检查并原地更新插件（自动校验 SHA256、备份并重启网关）'],
        ['doctor [--json]', '无令牌诊断报告']].map(([cmd, desc]) =>
         '<tr><td><code class="inline">qoder-connect-workbuddy ' + esc(cmd) + '</code></td><td>' + esc(desc) + '</td></tr>').join('') +
     '</tbody></table>' +
     '<div class="hint">在插件目录内可用 <code class="inline">node bin/qoder-connect-workbuddy.mjs &lt;command&gt;</code>，或把可执行文件加入 PATH。</div></section>'
 
+  return html
+}
+
+/* ------------------------------------------------------------------ *
+ * 更新 tab
+ * ------------------------------------------------------------------ */
+function viewUpdate() {
+  const snap = S.snapshot
   const upd = S.update || null
   const updCheck = upd && upd.check ? upd.check : null
-  html += '<section class="card"><div class="card-title">五、插件更新 <span class="sub">来自 GitHub Releases，不经过插件市场</span></div>' +
+  let html = ''
+  html += '<div class="hint">从 GitHub Releases 获取最新版本并原地更新当前插件（不经过插件市场，无需手动导入 ZIP）。</div>'
+  html += '<section class="card"><div class="card-title">插件更新 <span class="sub">来自 GitHub Releases</span></div>' +
     '<div class="hint">当前版本 v' + esc(snap.plugin.version) + ' · 更新源 <code class="inline">' + esc('hsinyuwang/qoder-connect-workbuddy') + '</code> 的最新 Release</div>'
   if (upd && upd.applied) {
     html += '<div class="banner ok">' + esc(upd.message || '更新完成。请完全退出并重新打开 Qoder CN 以加载新版本。') + '</div>'
@@ -864,6 +874,7 @@ function viewSetup() {
       : '') +
     '</div>' +
     '<div class="hint">流程：读取 GitHub Releases 最新版本 → 下载 ZIP 与 SHA256SUMS → 校验 SHA256 与包结构 → 备份到 <code class="inline">~/.qoder-connect-workbuddy/backups</code> 并覆盖当前插件目录（保留 Qoder 注册的插件清单版本）→ 自动重启本地网关。校验失败或写入失败会中止并回滚；仅信任 GitHub Releases 附件。</div>' +
+    '<div class="hint">命令行等价物：<code class="inline">node bin/qoder-connect-workbuddy.mjs update --check</code> / <code class="inline">update</code>（可选 <code class="inline">--force</code>、<code class="inline">--dir &lt;插件目录&gt;</code>、<code class="inline">--json</code>）。</div>' +
     '</section>'
   return html
 }

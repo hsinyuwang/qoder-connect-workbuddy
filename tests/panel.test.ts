@@ -309,6 +309,13 @@ test('panel tabs do not duplicate the same settings (each control has one home)'
   assert.equal(tabs.includes('模型'), false)
   assert.equal(tabs.includes("'setup'"), true)
   assert.equal(tabs.includes("'capabilities'"), true)
+  assert.equal(tabs.includes("'update'"), true)
+  // The updater lives in its own 更新 tab, not inside 接入.
+  const updateView = functionBody(html, 'viewUpdate')
+  assert.ok(updateView.includes('data-action="check-update"'))
+  assert.ok(updateView.includes('data-action="apply-update"'))
+  assert.equal(functionBody(html, 'viewSetup').includes('check-update'), false)
+  assert.equal(functionBody(html, 'viewSetup').includes('apply-update'), false)
   // 诊断 is read-only and no longer repeats the editable auto-task switches.
   assert.equal(diagnostics.includes('accounts.auto'), false)
   assert.equal(diagnostics.includes('cfg.pool'), false)
