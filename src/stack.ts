@@ -208,7 +208,7 @@ export class WorkBuddyStack {
   private readonly failoverGapMs: number
 
   /** In-memory probes: enough for cooldown-aware routing for this process lifetime. */
-  private readonly probes = new Map<string, WorkBuddyPoolProbe & { status?: string }>()
+  private readonly probes = new Map<string, WorkBuddyPoolProbe & { status?: string; statusAtMs?: number }>()
   private readonly credits = new Map<string, { atMs: number; value: WorkBuddyCredits }>()
   private catalogFetchedAtMs = 0
   private catalogInFlight: Promise<void> | undefined
@@ -413,7 +413,7 @@ export class WorkBuddyStack {
   }
 
   /** In-memory cooldown probes, token-free, for the panel/diagnostics. */
-  probesList(): Array<{ accountId: string; outcome: WorkBuddyPoolProbe['outcome']; atMs: number; modelId?: string; message?: string; status?: string }> {
+  probesList(): Array<{ accountId: string; outcome: WorkBuddyPoolProbe['outcome']; atMs: number; modelId?: string; message?: string; status?: string; statusAtMs?: number }> {
     return [...this.probes.entries()].map(([accountId, probe]) => ({
       accountId,
       outcome: probe.outcome,
@@ -421,16 +421,18 @@ export class WorkBuddyStack {
       ...probe.modelId === undefined ? {} : { modelId: probe.modelId },
       ...probe.message === undefined ? {} : { message: probe.message },
       ...probe.status === undefined ? {} : { status: probe.status },
+      ...probe.statusAtMs === undefined ? {} : { statusAtMs: probe.statusAtMs },
     }))
   }
 
   /** Record the result of an explicit panel "test account" probe and persist it for later tool calls. */
   async recordProbe(accountId: string, outcome: WorkBuddyPoolProbe['outcome'], message?: string, status?: string): Promise<void> {
+    const atMs = Date.now()
     const probe = {
       outcome,
-      atMs: Date.now(),
+      atMs,
       ...message === undefined ? {} : { message },
-      ...status === undefined ? {} : { status },
+      ...status === undefined ? {} : { status, statusAtMs: atMs },
     }
     this.probes.set(accountId, probe)
     await recordAccountProbe(this.region, { accountId, ...probe })

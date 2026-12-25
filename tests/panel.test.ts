@@ -17,6 +17,7 @@ import {
   buildSnapshot,
   configRevision,
   maskApiKey,
+  mergeProbes,
   runPanelAction,
   type PanelContext,
 } from '../src/panel.ts'
@@ -468,4 +469,45 @@ test('context window column uses compact K/M formatting', async () => {
   assert.equal(formatContextWindow(960000), '960K')
   assert.equal(formatContextWindow(1000000), '1M')
   assert.equal(formatContextWindow(1500000), '1.5M')
+})
+
+test('mergeProbes keeps check-in status when a newer status-less gateway probe arrives', () => {
+  const persisted = [{ accountId: 'a', outcome: 'ok', atMs: 1000, status: 'checked-in', statusAtMs: 1000 }]
+  const gateway = [{ accountId: 'a', outcome: 'ok', atMs: 2000, modelId: 'deepseek-v4.1-flash' }]
+  const merged = mergeProbes(persisted, gateway)
+  assert.equal(merged.length, 1)
+  assert.equal(merged[0]?.['outcome'], 'ok')
+  assert.equal(merged[0]?.['atMs'], 2000)
+  assert.equal(merged[0]?.['modelId'], 'deepseek-v4.1-flash')
+  assert.equal(merged[0]?.['status'], 'checked-in')
+  assert.equal(merged[0]?.['statusAtMs'], 1000)
+
+  // A newer probe with its own status replaces both fields.
+  const fresh = mergeProbes(persisted, [{ accountId: 'a', outcome: 'ok', atMs: 3000, status: 'not-checked-in', statusAtMs: 3000 }])
+  assert.equal(fresh[0]?.['status'], 'not-checked-in')
+  assert.equal(fresh[0]?.['statusAtMs'], 3000)
+
+  // Older list arriving last still hands its status to the newer probe.
+  const reversed = mergeProbes([{ accountId: 'a', outcome: 'ok', atMs: 4000 }], persisted)
+  assert.equal(reversed[0]?.['atMs'], 4000)
+  assert.equal(reversed[0]?.['status'], 'checked-in')
+  assert.equal(reversed[0]?.['statusAtMs'], 1000)
+})
+
+test('today-checked counter ignores status-less probes and yesterday\'s check-in status', async () => {
+  const html = await readFile(fileURLToPath(new URL('../templates/panel.html', import.meta.url)), 'utf8')
+  const body = functionBody(html, 'countTodayChecked')
+  const count = new Function(`${body}; return countTodayChecked`)() as (accounts: unknown[], nowMs: number) => number
+  const now = new Date(2026, 11, 25, 17, 0, 0).getTime()
+  const yesterday = new Date(2026, 11, 24, 17, 0, 0).getTime()
+  assert.equal(count([
+    { probe: { outcome: 'ok', atMs: now, status: 'checked-in', statusAtMs: now } },
+    { probe: { outcome: 'ok', atMs: now, status: 'checked-in', statusAtMs: now } },
+    { probe: { outcome: 'ok', atMs: now, modelId: 'deepseek-v4.1-flash' } },
+  ], now), 2)
+  assert.equal(count([
+    { probe: null },
+    { probe: { outcome: 'ok', atMs: yesterday, status: 'checked-in', statusAtMs: yesterday } },
+  ], now), 0)
+  assert.equal(count([{ probe: { outcome: 'ok', atMs: now, status: 'checked-in' } }], now), 1)
 })

@@ -21,6 +21,8 @@ export interface AccountProbe {
   modelId?: string
   message?: string
   status?: string
+  /** When the check-in status was observed (survives newer probes without status). */
+  statusAtMs?: number
 }
 
 export interface AccountProbesFile {
@@ -49,7 +51,14 @@ function normalizeProbe(value: unknown): AccountProbe | undefined {
     atMs: raw['atMs'],
     ...typeof raw['modelId'] === 'string' ? { modelId: raw['modelId'] } : {},
     ...typeof raw['message'] === 'string' ? { message: raw['message'] } : {},
-    ...typeof raw['status'] === 'string' ? { status: raw['status'] } : {},
+    ...typeof raw['status'] === 'string'
+      ? {
+          status: raw['status'],
+          statusAtMs: typeof raw['statusAtMs'] === 'number' && Number.isFinite(raw['statusAtMs'])
+            ? raw['statusAtMs']
+            : raw['atMs'],
+        }
+      : {},
   }
 }
 
@@ -95,12 +104,14 @@ export async function recordAccountProbe(region: WorkBuddyRegion, probe: Account
   try {
     await withFileLock(path, async () => {
       const current = await readAccountProbes() ?? emptyAccountProbes()
-      const existing = current.regions[region].find(item => item.accountId === probe.accountId)
+      const normalized = normalizeProbe(probe)
+      if (normalized === undefined) return
+      const existing = current.regions[region].find(item => item.accountId === normalized.accountId)
       // Out-of-order writes (two processes probing the same account) must not
       // overwrite a newer result with an older one.
-      if (existing !== undefined && existing.atMs > probe.atMs) return
-      const rest = current.regions[region].filter(item => item.accountId !== probe.accountId)
-      current.regions[region] = [...rest, probe]
+      if (existing !== undefined && existing.atMs > normalized.atMs) return
+      const rest = current.regions[region].filter(item => item.accountId !== normalized.accountId)
+      current.regions[region] = [...rest, normalized]
       current.updatedAtMs = Date.now()
       await writeFileAtomic(path, `${JSON.stringify(current, null, 2)}\n`, { mode: 0o600 })
     }, { waitMs: 5000 })

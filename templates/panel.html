@@ -145,7 +145,7 @@ const App = {
     })
     return this.request('ui/initialize', {
       protocolVersion: '2026-01-26',
-      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.2.20' },
+      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.2.21' },
       appCapabilities: {},
     }).then((result) => {
       this.hostContext = (result && result.hostContext) || {}
@@ -449,6 +449,17 @@ function probeLine(account) {
   return '<span class="' + cls + '">✓ ' + label + '</span> · 测试于 ' + fmtDateTime(probe.atMs) + msg
 }
 
+/** Count accounts whose latest check-in observation is today (stale/gateway probes without status excluded). */
+function countTodayChecked(accounts, nowMs) {
+  const today = new Date(nowMs || Date.now()).toDateString()
+  return (accounts || []).filter(account => {
+    const probe = account && account.probe
+    if (!probe || probe.status !== 'checked-in') return false
+    const statusAt = typeof probe.statusAtMs === 'number' ? probe.statusAtMs : probe.atMs
+    return typeof statusAt !== 'number' || new Date(statusAt).toDateString() === today
+  }).length
+}
+
 function viewAccounts() {
   const snap = S.snapshot
   const region = S.region
@@ -459,7 +470,7 @@ function viewAccounts() {
   const accounts = r.accounts || []
   const selection = new Set(selectedAccountIds(r, accounts))
   const checkedCount = accounts.filter(a => selection.has(a.id)).length
-  const todayChecked = accounts.filter(a => a.probe && a.probe.status === 'checked-in').length
+  const todayChecked = countTodayChecked(accounts, snap.nowMs)
   const stats = r.stats || { requests: 0, credits: 0 }
 
   let html = ''
