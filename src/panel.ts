@@ -576,7 +576,22 @@ export async function runPanelAction(
     }
     case 'clear-cooldowns': {
       for (const r of region === undefined ? REGIONS : [region]) await ctx.stacks[r].clearProbes()
-      return { ok: true, action, snapshot: await buildSnapshot(ctx) }
+      // Also clear the gateway process's live cooldown table when reachable
+      // (that is where custom-model request exclusions live).
+      let gatewayCleared = false
+      if (ctx.config.gateway.apiKey !== '' && (await checkGateway(ctx.config)).running === true) {
+        try {
+          const response = await fetch(`${gatewayOrigin(ctx.config)}/cooldowns/clear${region === undefined ? '' : `?region=${region}`}`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${ctx.config.gateway.apiKey}` },
+            signal: AbortSignal.timeout(1200),
+          })
+          gatewayCleared = response.ok
+        } catch {
+          gatewayCleared = false
+        }
+      }
+      return { ok: true, action, gatewayCleared, snapshot: await buildSnapshot(ctx) }
     }
     case 'check-update': {
       const check = await checkForUpdate({})

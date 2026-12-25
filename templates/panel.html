@@ -145,7 +145,7 @@ const App = {
     })
     return this.request('ui/initialize', {
       protocolVersion: '2026-01-26',
-      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.2.17' },
+      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.2.18' },
       appCapabilities: {},
     }).then((result) => {
       this.hostContext = (result && result.hostContext) || {}
@@ -1006,7 +1006,13 @@ viewEl.addEventListener('click', (event) => {
     })
     return
   }
-  if (action === 'clear-cooldowns') { void runAction('clear-cooldowns', { region: S.region }).then(d => { if (d) toast('已清除所有账号冷却'); }); return }
+  if (action === 'clear-cooldowns') {
+    void runAction('clear-cooldowns', { region: S.region }).then(d => {
+      if (!d) return
+      toast('已清除账号冷却' + (d.gatewayCleared ? '' : '（本地记录已清；网关未运行或未响应，冷却可能仍在网关内存中）'))
+    })
+    return
+  }
   if (action === 'set-current') { void saveConfig({ [`regions.${S.region}.accountId`]: accountId }); return }
   if (action === 'unset-current') { void saveConfig({ [`regions.${S.region}.accountId`]: null }); return }
   if (action === 'probe-one') { void probeAccounts([accountId]); return }

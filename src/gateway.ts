@@ -709,6 +709,21 @@ export async function startGateway(options: GatewayOptions): Promise<GatewayHand
           })
           return
         }
+        if (method === 'POST' && path === '/cooldowns/clear') {
+          // Clear the gateway process's in-memory account cooldown/probe table
+          // (used by the panel's 清除冷却 button; same local-key auth as /stats).
+          if (!authorized(req)) {
+            writeError(res, 401, 'invalid or missing local API key (Authorization: Bearer <key>)', 'invalid_request_error', 'invalid_api_key')
+            return
+          }
+          const regionParam = url.searchParams.get('region')
+          const targets = regionParam === 'cn' || regionParam === 'global'
+            ? [regionParam] as const
+            : ['cn', 'global'] as const
+          for (const region of targets) stacks[region].clearProbes()
+          writeJson(res, 200, { ok: true, cleared: [...targets] })
+          return
+        }
         if (!path.startsWith('/v1/')) {
           writeError(res, 404, `no such route: ${method} ${path}`, 'not_found')
           return

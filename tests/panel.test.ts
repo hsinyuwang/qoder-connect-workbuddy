@@ -414,6 +414,38 @@ test('panel inline script parses as valid JavaScript', async () => {
   assert.doesNotThrow(() => new vm.Script(script, { filename: 'panel-inline.js' }))
 })
 
+test('probe results persist across fresh snapshots / region switches; clear-cooldowns clears them', async () => {
+  const fx = await panelFixture()
+  try {
+    const probe = await runPanelAction(fx.ctx, 'probe', { region: 'cn', accountIds: ['acc1'] })
+    assert.equal(probe.ok, true)
+    // Next tool call builds brand-new stacks (as the MCP server does); the probe
+    // result must still be present for 国内版 and must not leak into 国际版.
+    const freshStacks = createStacks(fx.config, logger, {
+      cn: { store: new FakeStore([{ choice: fakeChoice('acc1', { selected: true }), credential: fakeCredential('acc1') }]) as never, client: new FakeClient() as never, catalog: catalogOf('cn') },
+      global: { store: new FakeStore([]) as never, client: new FakeClient() as never, catalog: catalogOf('global') },
+    })
+    const snap = await buildSnapshot({ config: fx.config, stacks: freshStacks })
+    const regions = snap['regions'] as Record<string, Record<string, unknown>>
+    const cnAccount = (regions['cn']!['accounts'] as Array<Record<string, unknown>>).find(account => account['id'] === 'acc1')!
+    const cnProbe = cnAccount['probe'] as Record<string, unknown>
+    assert.equal(cnProbe['outcome'], 'ok')
+    assert.equal(cnProbe['status'], 'not-checked-in')
+    assert.equal((regions['global']!['probes'] as unknown[]).length, 0)
+
+    // 清除冷却 also clears the persisted panel probe records.
+    const cleared = await runPanelAction(fx.ctx, 'clear-cooldowns', { region: 'cn' })
+    assert.equal(cleared.ok, true)
+    const after = await buildSnapshot({ config: fx.config, stacks: freshStacks })
+    const regionsAfter = after['regions'] as Record<string, Record<string, unknown>>
+    const cnAccountAfter = (regionsAfter['cn']!['accounts'] as Array<Record<string, unknown>>).find(account => account['id'] === 'acc1')!
+    assert.equal(cnAccountAfter['probe'], null)
+  } finally {
+    fx.home.restore()
+    await fx.home.cleanup()
+  }
+})
+
 test('context window column uses compact K/M formatting', async () => {
   const html = await readFile(fileURLToPath(new URL('../templates/panel.html', import.meta.url)), 'utf8')
   const body = functionBody(html, 'fmtTokens')
