@@ -1,0 +1,103 @@
+name: Release
+
+# Tag push vX.Y.Z -> build, validate, package and create a GitHub Release.
+# workflow_dispatch -> same checks and a downloadable artifact, but NO Release.
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Read version and verify consistency
+        id: version
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          PLUGIN_VERSION=$(node -p "require('./.qoder-plugin/plugin.json').version")
+          SRC_VERSION=$(node -e "const fs=require('fs');const s=fs.readFileSync('src/version.ts','utf8');const m=s.match(/WORKBUDDY_CONNECT_VERSION\s*=\s*'([^']+)'/);console.log(m?m[1]:'')")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "package.json=$VERSION plugin.json=$PLUGIN_VERSION src/version.ts=$SRC_VERSION"
+          if [ "$VERSION" != "$PLUGIN_VERSION" ] || [ "$VERSION" != "$SRC_VERSION" ]; then
+            echo "::error::version mismatch between package.json, .qoder-plugin/plugin.json and src/version.ts"
+            exit 1
+          fi
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+            if [ "$TAG" != "v$VERSION" ]; then
+              echo "::error::tag $TAG does not match v$VERSION"
+              exit 1
+            fi
+            echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build check (lib/ in sync with src/)
+        run: |
+          node scripts/build.mjs
+          node scripts/build.mjs --check
+
+      - name: Tests
+        run: node scripts/run-tests.mjs
+
+      - name: Privacy scan
+        run: node scripts/check-pii.mjs
+
+      - name: Package and validate plugin zip
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.version.outputs.version }}"
+          mkdir -p dist
+          ZIP="dist/qoder-connect-workbuddy-${VERSION}.zip"
+          zip -r "$ZIP" \
+            .qoder-plugin .mcp.json skills commands hooks lib templates bin \
+            README.md CHANGELOG.md LICENSE THIRD_PARTY_NOTICES.md \
+            -x "**/.DS_Store" "**/__MACOSX/*" "**/*.log" "**/*.pid"
+          python3 scripts/validate_qoder_plugin.py .
+          python3 scripts/validate_qoder_plugin.py "$ZIP"
+          (cd dist && sha256sum "qoder-connect-workbuddy-${VERSION}.zip" > SHA256SUMS)
+          ls -la dist
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: qoder-connect-workbuddy-${{ steps.version.outputs.version }}
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Extract release notes from CHANGELOG
+        if: steps.version.outputs.tag != ''
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: node scripts/changelog.mjs "$VERSION" > release-notes.md
+
+      - name: Create GitHub Release
+        if: steps.version.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" \
+            "dist/qoder-connect-workbuddy-${VERSION}.zip" dist/SHA256SUMS \
+            --title "qoder-connect-workbuddy ${TAG}" \
+            --notes-file release-notes.md \
+            --latest

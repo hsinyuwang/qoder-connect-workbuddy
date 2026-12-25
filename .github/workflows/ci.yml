@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build check (lib/ in sync with src/)
+        run: |
+          node scripts/build.mjs
+          node scripts/build.mjs --check
+
+      - name: Tests
+        run: node scripts/run-tests.mjs
+
+      - name: Privacy scan
+        run: node scripts/check-pii.mjs
+
+      - name: Validate Qoder plugin
+        run: python3 scripts/validate_qoder_plugin.py .

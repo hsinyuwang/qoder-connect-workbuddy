@@ -3,6 +3,7 @@ node_modules/
 *.tgz
 coverage/
 dist/
+release-notes.md
 
 # local runtime state (never commit)
 .tmp*/

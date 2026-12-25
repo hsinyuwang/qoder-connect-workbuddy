@@ -380,6 +380,27 @@ node scripts/check-pii.mjs      # 隐私扫描（发布门禁）
 - 设置面板「接入」tab 提供模型勾选复制（「复制勾选的 Model ID」与逐行「复制」）与「复制接入参数（JSON）」按钮。
 - 提示：首次只需添加你常用的几个模型（例如 `deepseek-v4.1-flash`、`glm-5.3`），其余保持 MCP 方式按需调用即可。
 
+## 自动发布（GitHub Actions）
+
+仓库内置两个工作流（`.github/workflows/`）：
+
+- **CI**（`ci.yml`）：push 到 `main` / PR 时跑 `build --check`、39 个测试、隐私扫描与插件校验。
+- **Release**（`release.yml`）：
+  - 推送 `v*` tag → 校验三处版本号一致且 tag 等于 `v<version>`，构建、测试、打包
+    `qoder-connect-workbuddy-<version>.zip` 与 `SHA256SUMS`，用 `CHANGELOG.md` 对应版本段落
+    作为 Release 说明，创建 GitHub Release 并上传 ZIP 与校验和。
+  - Actions 页面手动 `Run workflow` → 只做同样的校验、打包并上传 workflow artifact，不创建 Release（便于试跑）。
+
+发版步骤：
+
+```bash
+# 1) 同步修改三处版本号 + CHANGELOG.md 增加 ## <version> 段落，并提交
+#    package.json / .qoder-plugin/plugin.json / src/version.ts
+git add -A && git commit -m "chore: 版本升级至 <version>"
+git tag v<version>
+git push origin main --tags
+```
+
 ## 致谢
 
 - 核心 WorkBuddy 接入模块移植自 [`dsh-connect-workbuddy`](https://github.com/dingminhua/dsh-connect-workbuddy)（MIT，Copyright (c) 2026 LaoDing）及其声明的上游来源（`dsh-workbuddy-connect`、`workbuddy2api`、`dsh-connect-trae` 等）；详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
