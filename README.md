@@ -6,7 +6,7 @@
 [`dsh-connect-workbuddy`](https://github.com/dingminhua/dsh-connect-workbuddy) 移植并适配：
 
 - **本地 OpenAI 兼容网关**（`http://127.0.0.1:17890/v1`）：在 Qoder 的「设置 → 模型 → 自定义（OpenAI Compatible / Chat Completions API）」里把 WorkBuddy 模型添加为自定义模型后，**Qoder 内的对话/Agent 任务直接由 WorkBuddy 模型完成，账单走 WorkBuddy 积分**（倍率 0 的免费模型不扣积分）。
-- **设置面板（应用型插件 UI）**：与 dsh 版设置卡同款的页面配置——顶部 5 个分区：**账号 / 能力 / 诊断 / 统计 / 接入**，分「国内版 / 国际版」两个 tab；账号池开关与自动任务、逐账号勾选/积分/有效期进度条/测试/删除/设为当前、浏览器 OAuth 加账号、模型清单与积分倍率/上下文/图片/思考档位、能力配置（网关、区域、积分安全线、请求行为）、只读诊断、积分与请求统计。
+- **设置面板（应用型插件 UI）**：与 dsh 版设置卡同款的页面配置——顶部 5 个分区：**账号 / 接入 / 能力 / 诊断 / 统计**，分「国内版 / 国际版」两个 tab；账号池开关与自动任务、逐账号勾选/积分/有效期进度条/测试/删除/设为当前、浏览器 OAuth 加账号、复制 Base URL / API Key / 模型 Model ID、模型清单与积分倍率/上下文/图片/思考档位、能力配置（网关、区域、积分安全线、请求行为）、只读诊断、积分与请求统计。
 - **MCP 工具**（10 个）与 **6 个面板专用工具**：让 Qoder Agent 在对话中按需调用 WorkBuddy 模型/积分/搜索/生图/生视频/签到/福利/账号切换；面板页面通过同一 MCP Server 读写配置。
 - **斜杠命令**：`/workbuddy`、`/workbuddy-credits`、`/workbuddy-models`。
 - **技能**：`workbuddy`（教 Agent 何时用哪个工具、成本与错误处理）。
@@ -14,39 +14,6 @@
 - **SessionStart Hook**：Qoder 任务开始时自动确保本地网关在运行。
 
 > ⚠️ 非官方接口：通过插件登录的 WorkBuddy 账号凭据转发请求，存在账号或功能受限、**账号封禁**等风险；详见文末「风险提示与免责声明」。
-
----
-
-## 功能对照（与 dsh-connect-workbuddy）
-
-| 能力 | dsh-connect-workbuddy（DSH 插件） | qoder-connect-workbuddy（本插件） |
-| --- | --- | --- |
-| 使用 WorkBuddy 模型 | 注册 DSH provider（`workbuddy` / `workbuddy-global`） | **本地 OpenAI 兼容网关** → Qoder 自定义模型（OpenAI Compatible / Chat Completions API） |
-| 国内版 / 国际版双区 | ✅ 两套运行时栈，按凭据域名隔离 | ✅ 同左（`cn/*` 与 `global/*`，国际版网关 id 统一带 `global/` 前缀） |
-| 模型目录与积分倍率 | 每次刷新读 `/v3/config`，模型名内嵌 `· xN` | ✅ 同一上游读取逻辑；`models`、MCP、`/v1/models` 给出倍率、上下文、图片/工具/思考能力 |
-| 图片输入 / 视觉 | 逐模型图片开关 | ✅ 网关直接透传 `image_url`；模型清单 `supports_images` |
-| 思考强度 | 逐模型推理档位 | ✅ 透传 `reasoning_effort`（按 `reasoning.supportedEfforts` 填写） |
-| 本轮消耗积分 / 积分概览 | 回复页脚 / 输入框下方读数 | ✅ `usage.credit` 原样带回给 Qoder 客户端；`credits` 命令与 MCP `workbuddy_credits` 只读概览 |
-| 多账号 / 账号池 | 设置页账号池、排序、冷却、自动换号 | ✅ 通过插件登录添加多个账号（浏览器 OAuth，存入插件 vault）；`rankPool` 排序与冷却、按账号故障自动换号（`pool.enabled`） |
-| 账号切换 / 移除 | 设置页操作 | 面板「账号」/ `use-account` 命令 / MCP `workbuddy_use_account`；`logout` 清除插件保存的登录凭据 |
-| 扫码 / 浏览器登录 | 设置页 OAuth | 面板「+ 登录多账号（浏览器 OAuth）」或 `qoder-connect-workbuddy login [--region cn|global]`（同一上游 OAuth 流程，可重复登录多个账号） |
-| 凭据自动续期 | 可续期凭据到期前/使用前自动刷新 | ✅ 插件登录凭据自动续期并持久化到插件 vault（`accounts.earlyRefresh`；遇 401 强制续期重试一次） |
-| 频道门控兜底（11128） | system 头 / 稀疏扰动 / 密集扰动 / 盲目头四档 | ✅ 移植同一阶梯（`stack.ts` `rescueChannelReject`） |
-| DSML 工具调用恢复 | 文本里的工具标记转 `tool_calls` | ✅ 流式与非流式都做（`recovery-stream.ts` + `dsml-recovery.ts`） |
-| 模型忙碌 / 排队 / 套餐拒绝 | 不换号，给出原因 | ✅ 同一 `isFailoverWorthy` 规则；错误类型原样映射到 OpenAI error `type` |
-| CN 网关回退 / 国际多品牌域名 | ✅ | ✅（`cn-gateway.ts` / `upstream.ts` 原样保留） |
-| 设备指纹与身份档（balanced / conservative） | ✅ + 设置页开关 | ✅（`config.json` → `request.wireProfile` / `request.usageIdentity`） |
-| prompt 末条对齐（keepPromptLast） | 设置页开关 | ✅（`config.json` → `request.keepPromptLast`） |
-| 会话标题请求改写为免费模型 | `sessionTitle.enabled` | ✅（`config.json` → `request.sessionTitleModel`） |
-| 每日签到 / 福利活动 | 设置页自动/手动领取 | `checkin [--claim]`、`benefits [--claim]` 命令与 MCP `workbuddy_checkin` / `workbuddy_benefits`（默认只读，显式 `claim` 才领取） |
-| WorkBuddy 联网搜索 | 注册为 DSH 搜索 provider（快路径/综述） | ✅ MCP `workbuddy_web_search` 与 CLI `search`（`fast` / `agentic`） |
-| 生图 / 改图 / 生视频 | 内置图片/视频工具 | ✅ MCP `workbuddy_generate_image` / `workbuddy_generate_video`（复用 `image-gen.ts` / `video-gen.ts` 与上游媒体接口） |
-| CodeBuddy CLI 桥接（`codebuddy_ask`） | 可选，默认关 | ❌ 未包含（见「已知限制」） |
-| 凭据导入 / 导出（transfer） | 支持 | ❌ 未包含（`logout` 可清除插件副本） |
-| 设置图形界面（设置卡 / 侧边栏 / 输入框读数） | 设置页四栏 + 侧边栏面板 + 输入框积分读数 | ✅ **应用型插件（MCP Apps）设置面板**：账号 / 模型 / 能力 / 诊断 / 统计 / 接入 六个分区 + 国内版/国际版 tab（入口：左侧「更多 → WorkBuddy 设置」、会话右侧工作台、设置里的配置按钮）。输入框积分读数由 Qoder 自身 UI 承担（`usage.credit` 已带回客户端） |
-| 账号池开关（自动签到 / 提前续期 / 自动兑换成长 / 自动点亮今日活跃） | 设置页开关 + 后台轮次 | ✅ 面板开关 + 网关后台调度器（每 20 分钟检查，每天每账号每种动作一次，状态记在 `automation-state.json`） |
-| 逐账号勾选 / 全选 / 排序模式 / 批量签到·兑换·点亮·测试 / 重新检测 / 删除 | 设置页按钮 | ✅ 面板按钮（调用面板动作工具，实时回写快照） |
-| 批量探测账号可用性（逐账号测试） | 设置页批量测试 | ❌ 未包含（失败发生在真实请求时按账号冷却记录） |
 
 ---
 
@@ -87,13 +54,10 @@ SessionStart Hook 与 MCP 启动时都会通过健康检查确保网关在运行
 
 **方式 A：Qoder 桌面端（Qoder CN / Qoder）导入插件**
 
-1. 把本目录打成 ZIP（ZIP 根目录直接包含 `.qoder-plugin/plugin.json`）：
-   ```powershell
-   Compress-Archive -Path .qoder-plugin, .mcp.json, skills, commands, hooks, lib, templates, bin, README.md, LICENSE, THIRD_PARTY_NOTICES.md -DestinationPath ..\qoder-connect-workbuddy-0.2.11.zip
-   ```
-2. 打开 Qoder → **扩展 → 插件 → 添加插件 → 导入插件**，选择该 ZIP，启用 `Qoder Connect WorkBuddy`。
+1. 从 [Releases](https://github.com/hsinyuwang/qoder-connect-workbuddy/releases) 下载最新版本的 `qoder-connect-workbuddy-<version>.zip`（同一 Release 附有 `SHA256SUMS` 可校验），无需自己打包。
+2. 打开 Qoder → **扩展 → 插件 → 添加插件 → 导入插件**，选择下载的 ZIP，启用 `Qoder Connect WorkBuddy`。
 3. 插件会在 Qoder 启动任务时启动 MCP 服务器（并尝试自动拉起本地网关）。
-4. 打开设置面板：Qoder Desktop 左下角 **更多 → WorkBuddy 设置**，或会话右侧栏的 **WorkBuddy** 工作台，或设置里的配置按钮。
+4. 打开插件设置页：Qoder CN **扩展 → 插件**，在「本地 Plugin」下点击 **Qoder Connect WorkBuddy**（也可从会话右侧栏的 **WorkBuddy** 工作台或左下角 **更多** 入口打开，取决于宿主展示）。
 
 **方式 B：Qoder CLI / Qoder CLI CN**
 
@@ -117,35 +81,28 @@ node bin/qoder-connect-workbuddy.mjs <command>   # 在插件目录内
 
 ## 快速开始（把 WorkBuddy 配成 Qoder 的主模型）
 
-1. 在插件目录运行（或全局链接后直接 `qoder-connect-workbuddy`）：
-   ```bash
-   node bin/qoder-connect-workbuddy.mjs start     # 启动后台网关（默认 127.0.0.1:17890）
-   node bin/qoder-connect-workbuddy.mjs setup     # 打印下面这张配置卡
-   ```
-   输出示例（真实值以 `setup` 为准）：
-   ```text
-   Qoder 自定义模型设置（设置 → 模型 → 添加模型 → 自定义 / Custom）：
-     供应商        : OpenAI Compatible
-     API 类型      : Chat Completions API
-     Base URL      : http://127.0.0.1:17890/v1
-     API Key       : wbw-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-     Model ID 示例 : deepseek-v4.1-flash , free-model , fast-model , global/gpt-5.6-sol
-   ```
-2. 打开 **Qoder CN → 设置 → 模型 → 添加模型 → 供应商选「自定义」→ OpenAI Compatible**：
+全程在 **WorkBuddy 设置面板**里完成，不需要命令行：
+
+1. **登录账号**：打开插件设置页（Qoder CN **扩展 → 插件 → Qoder Connect WorkBuddy**）。在「账号」tab 顶部选择 **国内版 / 国际版**，点击 **+ 登录多账号（浏览器 OAuth）**，在浏览器中完成 WorkBuddy 账号登录/确认。可重复操作登录多个账号；登录成功后会自动刷新该区域的模型目录，账号行会显示剩余积分、有效期与签到状态。
+2. **复制接入参数与 Model ID**：切到 **接入** tab：
+   - 「一、接入参数」：**Base URL**（默认 `http://127.0.0.1:17890/v1`）点 **复制**；点 **显示 API Key** 查看明文或 **复制 API Key** 直接复制到剪贴板（API Key 默认打码；它是本地网关密钥，不是 WorkBuddy 账号令牌）。
+   - 「二、选择模型并复制 Model ID」：确认模型目录显示 **实时**（否则点 **↻ 刷新模型目录**）；勾选要添加到 Qoder 的模型（默认全不选），点 **复制勾选的 Model ID**（每行一个）或逐行 **复制**。表格同时列出名称·倍率、上下文窗口、视觉开关、思考档位，供下一步填写模型能力。
+3. **在 Qoder 添加自定义模型**：打开 **Qoder CN → 设置 → 模型 → 添加模型 → 供应商选「自定义」→ OpenAI Compatible**：
    - API 类型：**Chat Completions API**
-   - Base URL：`http://127.0.0.1:17890/v1`
-   - API Key：`setup`/`status --show-key` 输出的本地密钥（`~/.qoder-connect-workbuddy/config.json` 中 `gateway.apiKey`，首次加载自动生成并保持不变）
-   - Model ID：从 `models` 命令或 `GET /v1/models` 列表中**逐个添加**（同一个自定义接口可加多个 Model ID，每个 Model ID 单独一条模型）
-3. 按 `models` 输出的元数据填写模型能力：
+   - Base URL：粘贴第 2 步复制的 Base URL
+   - API Key：粘贴第 2 步复制的本地 API Key
+   - Model ID：逐个粘贴第 2 步复制的 Model ID（同一个自定义接口可添加多个 Model ID，每个 Model ID 单独一条模型）
+4. **填写模型能力**（按接入 tab 表格或 `models` 输出）：
    - 显示名称任意（如 `WorkBuddy DeepSeek-V4.1-Flash`）
    - 支持的上下文窗口：`context_window`（如 `1000000`）
    - 视觉：`supports_images=true` 时开启
-   - 思考模式：`reasoning.supportedEfforts` 含的档位（`defaultEffort` 为默认档；`canDisableThinking=true` 可关闭）
+   - 思考模式：按 `reasoning.supportedEfforts` 选档（`defaultEffort` 为默认档；`canDisableThinking=true` 可关闭）
    - 最大输出 Token：`max_output_tokens`（如 `128000`，按界面范围填写）
-4. 在 Qoder 选择该模型开始对话/任务 → 请求经本地网关发往 WorkBuddy，消耗你的 WorkBuddy 积分。
+5. 在 Qoder 选择该模型开始对话/任务 → 请求经本地网关发往 WorkBuddy，消耗你的 WorkBuddy 积分；面板「统计」可看请求数与消耗的积分。
 
-> 网关只监听 `127.0.0.1`，且所有 `/v1/*` 路由都校验本地 API Key；不要修改 `gateway.host` 为 `0.0.0.0`，
-> 也不要把 API Key 分享给他人。
+> 网关默认由插件 MCP 服务器 / SessionStart 钩子自动启动（`127.0.0.1:17890`）。若面板顶部显示「网关 未运行」，在插件目录运行 `node bin/qoder-connect-workbuddy.mjs start` 即可（或在「能力」tab 确认「允许自动启动网关」已开启）。网关只监听 `127.0.0.1`，且所有 `/v1/*` 路由都校验本地 API Key；不要修改 `gateway.host` 为 `0.0.0.0`，也不要把 API Key 分享给他人。
+
+> 可选命令行等价物：`node bin/qoder-connect-workbuddy.mjs setup`（打印同一份接入参数）、`copy-key`（复制 API Key）、`models --ids`（每行一个 Model ID）。
 
 **模型 ID 与区域规则**
 
@@ -168,6 +125,7 @@ curl http://127.0.0.1:17890/health
 
 **入口**（Qoder Desktop；`global` / `thread` / `settings` 三个入口已声明）：
 
+- **扩展 → 插件 → Qoder Connect WorkBuddy**（本地 Plugin 分组，插件设置页）
 - 左下角 **更多 → WorkBuddy 设置**（全局主视图）
 - 对话右侧栏的 **WorkBuddy** 工作台（`thread`）
 - 设置里的既有配置按钮（`settings` 入口，取决于宿主是否展示）
@@ -177,10 +135,10 @@ curl http://127.0.0.1:17890/health
 | 分区 | 内容 |
 | --- | --- |
 | 账号 | **账号池与自动任务开关的唯一编辑处（即时生效）**：启用账号池 / 每天自动签到 / 自动刷新即将过期的登录 / 自动兑换成长奖励 / 自动点亮「今日活跃」与说明、当前使用；「本池包含的账号」：全选/全不选、自动排序/手动排序、签到勾选的账号、兑换勾选的账号、点亮勾选的账号、测试勾选的账号、+ 登录多账号（浏览器 OAuth）、重新检测账号、清除冷却；每行账号：勾选框、可用状态/最近测试、剩余天数进度条与续期日、剩余积分、设为当前/取消当前、测试、删除（二次确认） |
+| 接入 | 直接显示并一键复制 Qoder 自定义模型所需全部参数（无需命令行）：**Base URL**、「复制」按钮；**API Key** 默认打码，点「显示 API Key / 复制 API Key」才从插件读取明文（仅本机网关密钥）；**模型选择表格**（默认全不选；「↻ 刷新模型目录」+ 目录状态/最近错误提示；勾选模型 → 「复制勾选的 Model ID」/逐行「复制」，并列出名称·倍率、上下文窗口、视觉开关、思考档位供填写模型能力）；复制接入参数 JSON、MCP 工具表、命令行速查 |
 | 能力 | 网关状态/监听地址/自动启动（Base URL 与 API Key 在「接入」tab）、默认区域与区域开关、账号池积分安全线、请求行为（keepPromptLast、频道扰动策略、wireProfile、usageIdentity、sessionTitleModel）——草稿保存；账号池开关/排序模式与自动任务在「账号」tab |
 | 诊断 | 只读事实表（版本、家目录、区域、上游域名、账号数/当前使用、账号池、目录状态与最近错误、请求统计、网关）＋账号冷却/探测记录＋配置原文（不含 API Key）＋一键复制诊断信息 |
 | 统计 | 剩余积分合计/3天内到期、请求/成功/失败/换号/已计积分、各账号剩余积分与套餐明细（剩余>0、月度/到期/重置时间）、按模型统计 |
-| 接入 | 直接显示并一键复制 Qoder 自定义模型所需全部参数（无需命令行）：**Base URL**、「复制」按钮；**API Key** 默认打码，点「显示 API Key / 复制 API Key」才从插件读取明文（仅本机网关密钥）；**模型选择表格**（勾选模型 → 「复制勾选的 Model ID」/逐行「复制」，并列出名称·倍率、上下文窗口、视觉开关、思考档位供填写模型能力）；复制接入参数 JSON、MCP 工具表、命令行速查 |
 
 **面板专用 MCP 工具**（App-only：`visibility: ["app"]`，模型不可直接调用；仅当 MCP 客户端在 `initialize` 声明 `io.modelcontextprotocol/ui` + `text/html;profile=mcp-app` 时才在 `tools/list` 出现，普通 CLI 客户端自动降级为没有面板）：
 
