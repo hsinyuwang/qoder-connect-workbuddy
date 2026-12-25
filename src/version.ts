@@ -6,7 +6,7 @@
  */
 
 /** The package / plugin version. Keep in sync with package.json and .qoder-plugin/plugin.json. */
-export const WORKBUDDY_CONNECT_VERSION = '0.2.16'
+export const WORKBUDDY_CONNECT_VERSION = '0.2.17'
 
 /** Machine name of the plugin (MCP serverInfo.name, /health name, log prefix). */
 export const PLUGIN_NAME = 'qoder-connect-workbuddy'

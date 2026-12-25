@@ -35,6 +35,7 @@ import {
 import { checkGateway, gatewayBaseUrl, gatewayOrigin } from './daemon.ts'
 import { runSweep, localDay } from './automation.ts'
 import { hasUsage, readUsageStats } from './stats-store.ts'
+import { readAccountProbes } from './probe-store.ts'
 import { checkForUpdate, runUpdate } from './updater.ts'
 import { oauthPoll, oauthStart } from './oauth.ts'
 import { PLUGIN_NAME, WORKBUDDY_CONNECT_VERSION } from './version.ts'
@@ -53,6 +54,23 @@ export interface PanelContext {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+type ProbeRow = Record<string, unknown> & { accountId: string; atMs: number }
+
+/** Merge probe lists by accountId, keeping the newest measurement per account. */
+function mergeProbes(...lists: ReadonlyArray<readonly unknown[]>): ProbeRow[] {
+  const byAccount = new Map<string, ProbeRow>()
+  for (const list of lists) {
+    for (const item of list) {
+      if (!isRecord(item) || typeof item['accountId'] !== 'string' || item['accountId'] === '') continue
+      const atMs = typeof item['atMs'] === 'number' ? item['atMs'] : 0
+      const row: ProbeRow = { ...item, accountId: item['accountId'], atMs }
+      const previous = byAccount.get(row.accountId)
+      if (previous === undefined || row.atMs >= previous.atMs) byAccount.set(row.accountId, row)
+    }
+  }
+  return [...byAccount.values()]
 }
 
 /** Mask the gateway key for display: keep a recognizable head and tail only. */
@@ -100,6 +118,7 @@ function modelRowFor(model: WorkBuddyModelInfo, region: WorkBuddyRegion, regionC
 export async function buildSnapshot(ctx: PanelContext): Promise<Record<string, unknown>> {
   const { config, stacks, logger } = ctx
   const health = await checkGateway(config, 700).catch(() => ({ running: false as const }))
+  const persistedProbes = await readAccountProbes()
   const nowMs = Date.now()
   const regions: Record<string, unknown> = {}
 
@@ -141,7 +160,7 @@ export async function buildSnapshot(ctx: PanelContext): Promise<Record<string, u
       }
     }))
 
-    const probes = stack.probesList()
+    const probes = mergeProbes(persistedProbes?.regions[region] ?? [], stack.probesList())
     const probeById = new Map(probes.map(probe => [probe.accountId, probe]))
     const visibleModels = stack.models()
     const visibleIds = new Set(visibleModels.map(model => model.id))
@@ -239,18 +258,11 @@ export async function buildSnapshot(ctx: PanelContext): Promise<Record<string, u
             target['stats'] = remote.stats
           }
           if (Array.isArray(remote.probes)) {
-            // Merge: gateway probes (newest source of truth) + any local probes.
-            const merged = new Map<string, Record<string, unknown>>()
-            for (const probe of remote.probes as Array<Record<string, unknown>>) {
-              if (isRecord(probe) && typeof probe['accountId'] === 'string') merged.set(probe['accountId'], probe)
-            }
-            for (const probe of (target['probes'] as Array<Record<string, unknown>> | undefined) ?? []) {
-              if (isRecord(probe) && typeof probe['accountId'] === 'string' && !merged.has(probe['accountId'])) merged.set(probe['accountId'], probe)
-            }
-            const list = [...merged.values()]
+            // Merge: persisted/local probes plus the gateway's live probes, newest per account wins.
+            const list = mergeProbes((target['probes'] as readonly unknown[] | undefined) ?? [], remote.probes)
             target['probes'] = list
             target['accounts'] = (target['accounts'] as Array<Record<string, unknown>>).map(account => {
-              const probe = list.find(item => item['accountId'] === account['id'])
+              const probe = list.find(item => item.accountId === account['id'])
               return probe === undefined ? account : { ...account, probe }
             })
           }
@@ -563,7 +575,7 @@ export async function runPanelAction(
       return { ok: true, action, entries: [{ accountId, removed }], snapshot: await buildSnapshot(ctx) }
     }
     case 'clear-cooldowns': {
-      for (const r of region === undefined ? REGIONS : [region]) ctx.stacks[r].clearProbes()
+      for (const r of region === undefined ? REGIONS : [region]) await ctx.stacks[r].clearProbes()
       return { ok: true, action, snapshot: await buildSnapshot(ctx) }
     }
     case 'check-update': {
@@ -675,7 +687,7 @@ async function probeRegionAccounts(
             status = await stack.client.fetchCheckinStatus(credential)
           }
           const credits = await stack.creditsOf(account.id, true)
-          stack.recordProbe(account.id, 'ok', undefined, status.todayCheckedIn ? 'checked-in' : 'not-checked-in')
+          await stack.recordProbe(account.id, 'ok', undefined, status.todayCheckedIn ? 'checked-in' : 'not-checked-in')
           entries.push({
             region: r,
             accountId: account.id,
@@ -696,7 +708,7 @@ async function probeRegionAccounts(
             credential = renewed
             credits = await stack.client.fetchCredits(credential)
           }
-          stack.recordProbe(account.id, 'ok', undefined, 'available')
+          await stack.recordProbe(account.id, 'ok', undefined, 'available')
           entries.push({
             region: r,
             accountId: account.id,
@@ -711,7 +723,7 @@ async function probeRegionAccounts(
         const message = /gateway auth rejection|refused at the edge/i.test(raw)
           ? '上游网关拒绝了这次请求（边缘 401，多为登录会话在别处刷新/过期或边缘抖动）；已尝试自动续期仍未通过，请重新登录后再测试'
           : raw
-        stack.recordProbe(account.id, 'failed', message)
+        await stack.recordProbe(account.id, 'failed', message)
         entries.push({ region: r, accountId: account.id, accountName: account.name, ok: false, status: 'failed', detail: message })
       }
     }

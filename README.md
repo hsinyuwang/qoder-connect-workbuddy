@@ -281,6 +281,7 @@ WorkBuddy
 | `.workbuddy-device.json` / `.workbuddy-device-profiles.json` | 设备身份盐与逐账号身份覆盖（用于上游出站头派生） |
 | `gateway.pid` | 后台网关进程号 |
 | `usage-stats.json` | 请求/积分统计计数（网关与 MCP 进程共享，重启保留；不含任何令牌） |
+| `account-probes.json` | 面板账号测试结果（按区域保存，单账号测试不会清空其他账号的测试状态；不含任何令牌） |
 | `backups/plugin-<version>-<时间>/` | 「一键更新 / update」前的旧版本插件备份（最多保留 3 份，只含插件代码，不含配置与凭据） |
 
 - 只有通过本插件完成登录的账号才会出现在账号列表与账号池中，凭据仅保存在插件自己的 vault（0600）；
@@ -293,7 +294,7 @@ WorkBuddy
 - **非官方接口**：上游协议/端点可能随时变化；上游拒绝（`channel_reject`、`account_restricted`、`policy_reject` 等）时插件会如实返回错误，不会伪造回答。
 - 网关的 OpenAI 兼容面是 **Chat Completions API**（`/v1/chat/completions` 流式与非流式 + `/v1/models`）。Qoder「自定义接口」请选择 **OpenAI Compatible + Chat Completions API**；未实现 Responses API、Anthropic Messages、`/v1/embeddings` 等。
 - Qoder 自己的辅助请求（会话标题、Repo Wiki 等）若由 Qoder 用其他模型处理，仍按 Qoder 规则计费；本插件只承接被选中的自定义模型请求。
-- 网关进程内的账号冷却/探测状态是**内存态**（重启后清空）；请求/积分统计持久化到 `usage-stats.json`（网关与 MCP 调用均计入，重启保留）；账号池排序依赖每次读取的积分（缓存 60 秒）。
+- 网关进程内的账号冷却/探测状态是**内存态**（重启后清空）；请求/积分统计持久化到 `usage-stats.json`（网关与 MCP 调用均计入，重启保留），面板「测试 / 重新检测」的结果持久化到 `account-probes.json`（重启保留）；账号池排序依赖每次读取的积分（缓存 60 秒）。
 - 未包含 dsh 版本的：输入框下方积分读数（Qoder 自身 UI 不开放该位置；`usage.credit` 已原样带回）、CodeBuddy CLI 桥接（`codebuddy_ask`）、凭据导入导出文件、批量账号可用性探测的独立批量接口（面板的「测试勾选的账号」用积分/签到只读请求替代）。
 - **设置面板依赖 Qoder Desktop 的 MCP Apps 宿主能力**（`io.modelcontextprotocol/ui`）。本仓库通过协议层测试（UI 能力协商、工具/资源元数据、入口工具与 `resources/read`、面板工具调用、配置保存与修订冲突、模板内容检查）与 Qoder 插件校验器验证；**未在真实 Qoder Desktop 窗口里做界面实机验收**。若页面未出现，请核对：Qoder Desktop 版本支持应用型插件、插件已重新导入最新 Release 的 ZIP、`/plugins` 或扩展页无加载错误、`qoder-connect-workbuddy doctor` 正常；面板不可用时全部能力仍可用 CLI 与 MCP 工具完成。
 - 面板顶部为 6 个分区：账号 / 接入 / 能力 / 诊断 / 统计 / 更新；请求与积分统计持久化在 `usage-stats.json`（网关与 MCP 调用均计入）。
@@ -311,7 +312,7 @@ WorkBuddy
 ```bash
 node scripts/build.mjs          # src/*.ts → lib/*.js（零依赖：Node 内置 stripTypeScriptTypes）
 node scripts/build.mjs --check  # 校验 lib/ 与 src/ 同步
-node scripts/run-tests.mjs      # 49 个测试（config / gateway / MCP / panel / ops / plugin-login / usage-stats / updater；全部使用假上游且与真实凭据隔离）
+node scripts/run-tests.mjs      # 51 个测试（config / gateway / MCP / panel / ops / plugin-login / usage-stats / updater；全部使用假上游且与真实凭据隔离）
 node scripts/check-pii.mjs      # 隐私扫描（发布门禁）
 ```
 

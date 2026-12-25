@@ -21,6 +21,7 @@ import {
 } from './auth.ts'
 import { WorkBuddyCatalog, deriveCatalog, type WorkBuddyModelInfo } from './catalog.ts'
 import { bumpUsageStats } from './stats-store.ts'
+import { clearAccountProbes, recordAccountProbe } from './probe-store.ts'
 import { outcomeOfFailure } from './probe.ts'
 import {
   MODEL_BUSY_COOLDOWN_MS,
@@ -403,19 +404,22 @@ export class WorkBuddyStack {
     }))
   }
 
-  /** Record the result of an explicit panel "test account" probe. */
-  recordProbe(accountId: string, outcome: WorkBuddyPoolProbe['outcome'], message?: string, status?: string): void {
-    this.probes.set(accountId, {
+  /** Record the result of an explicit panel "test account" probe and persist it for later tool calls. */
+  async recordProbe(accountId: string, outcome: WorkBuddyPoolProbe['outcome'], message?: string, status?: string): Promise<void> {
+    const probe = {
       outcome,
       atMs: Date.now(),
       ...message === undefined ? {} : { message },
       ...status === undefined ? {} : { status },
-    })
+    }
+    this.probes.set(accountId, probe)
+    await recordAccountProbe(this.region, { accountId, ...probe })
   }
 
   /** Clear every cooldown/exclusion so the next request reconsiders all accounts. */
-  clearProbes(): void {
+  async clearProbes(): Promise<void> {
     this.probes.clear()
+    await clearAccountProbes(this.region)
   }
 
   /** Drop cached credit readings (used after a panel save/probe). */

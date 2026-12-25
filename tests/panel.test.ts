@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 import { isolateEnv } from './helpers.ts'
@@ -19,6 +20,7 @@ import {
   runPanelAction,
   type PanelContext,
 } from '../src/panel.ts'
+import { accountProbesPath, readAccountProbes, recordAccountProbe } from '../src/probe-store.ts'
 import { FakeClient, FakeStore, catalogOf, fakeChoice, fakeCredential, makeConfig, withTempHome } from './helpers.ts'
 
 const logger = { warn: () => undefined, error: () => undefined }
@@ -239,6 +241,75 @@ test('runPanelAction: probe, checkin, redeem, activate, refresh-catalog, rescan,
   } finally {
     fx.home.restore()
     await fx.home.cleanup()
+  }
+})
+
+test('probing one account keeps other accounts tested after a fresh MCP-style stacks rebuild', async () => {
+  const fx = await panelFixture()
+  const freshCtx = (): PanelContext => {
+    const stacks = createStacks(fx.config, logger, {
+      cn: { store: fx.store as never, client: fx.client as never, catalog: catalogOf('cn'), failoverGapMs: 5 },
+      global: { store: new FakeStore([]) as never, client: new FakeClient() as never, catalog: catalogOf('global'), failoverGapMs: 5 },
+    })
+    return { config: fx.config, stacks, logger }
+  }
+  try {
+    // Each MCP tools/call runs with freshly created stacks, like the panel actions.
+    const first = await runPanelAction(freshCtx(), 'probe', { region: 'cn', accountIds: ['acc2'] })
+    assert.equal(first.ok, true)
+    const second = await runPanelAction(freshCtx(), 'probe', { region: 'cn', accountIds: ['acc1'] })
+    assert.equal(second.ok, true)
+
+    const cn = (second.snapshot?.['regions'] as Record<string, Record<string, unknown>>)['cn']!
+    const accounts = cn['accounts'] as Array<Record<string, unknown>>
+    const acc1 = accounts.find(account => account['id'] === 'acc1')!
+    const acc2 = accounts.find(account => account['id'] === 'acc2')!
+    assert.equal((acc1['probe'] as Record<string, unknown>)['outcome'], 'ok')
+    assert.equal((acc2['probe'] as Record<string, unknown>)['outcome'], 'ok')
+    assert.equal((acc2['probe'] as Record<string, unknown>)['status'], 'not-checked-in')
+
+    // A read-only refresh in another fresh stack still shows both tested statuses.
+    const refreshed = await buildSnapshot(freshCtx())
+    const refreshedAccounts = ((refreshed['regions'] as Record<string, Record<string, unknown>>)['cn']!)['accounts'] as Array<Record<string, unknown>>
+    for (const account of refreshedAccounts) assert.ok(account['probe'] !== null)
+
+    // 清除冷却 clears persisted probes too, so they do not come back later.
+    const cleared = await runPanelAction(freshCtx(), 'clear-cooldowns', { region: 'cn' })
+    assert.equal(cleared.ok, true)
+    assert.equal((((cleared.snapshot?.['regions'] as Record<string, Record<string, unknown>>)['cn']!)['probes'] as unknown[]).length, 0)
+    const after = await buildSnapshot(freshCtx())
+    assert.equal((((after['regions'] as Record<string, Record<string, unknown>>)['cn']!)['probes'] as unknown[]).length, 0)
+  } finally {
+    fx.home.restore()
+    await fx.home.cleanup()
+  }
+})
+
+test('probe-store persists concurrent upserts and tolerates a corrupt file', async () => {
+  const home = await withTempHome()
+  try {
+    assert.equal(await readAccountProbes(), undefined)
+    await Promise.all([
+      recordAccountProbe('cn', { accountId: 'acc1', outcome: 'ok', atMs: 1000, status: 'checked-in' }),
+      recordAccountProbe('cn', { accountId: 'acc2', outcome: 'failed', atMs: 2000, message: 'boom' }),
+      recordAccountProbe('global', { accountId: 'gacc', outcome: 'ok', atMs: 3000 }),
+    ])
+    const stored = await readAccountProbes()
+    assert.ok(stored !== undefined)
+    assert.deepEqual(stored.regions.cn.map(probe => probe.accountId).sort(), ['acc1', 'acc2'])
+    assert.equal(stored.regions.global.length, 1)
+
+    await recordAccountProbe('cn', { accountId: 'acc1', outcome: 'rate-limited', atMs: 4000 })
+    const updated = await readAccountProbes()
+    assert.equal(updated?.regions.cn.length, 2)
+    assert.equal(updated?.regions.cn.find(probe => probe.accountId === 'acc1')?.outcome, 'rate-limited')
+
+    await mkdir(dirname(accountProbesPath()), { recursive: true })
+    await writeFile(accountProbesPath(), '{broken json')
+    assert.equal(await readAccountProbes(), undefined)
+  } finally {
+    home.restore()
+    await home.cleanup()
   }
 })
 
