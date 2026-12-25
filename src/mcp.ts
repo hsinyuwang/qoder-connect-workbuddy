@@ -177,13 +177,13 @@ function buildPanelTools(config: QoderWorkBuddyConfig, stacks: Stacks, logger: S
     },
     {
       name: 'workbuddy_panel_action',
-      description: '执行设置面板上的操作：签到 / 兑换成长奖励 / 点亮今日活跃 / 测试账号 / 刷新模型目录 / 重新检测账号 / 移除账号 / 清除冷却 / 浏览器登录。',
+      description: '执行设置面板上的操作：签到 / 兑换成长奖励 / 点亮今日活跃 / 测试账号 / 刷新模型目录 / 重新检测账号 / 移除账号 / 清除冷却 / 浏览器登录 / 检查更新 / 一键更新插件。',
       inputSchema: {
         type: 'object',
         properties: {
           action: {
             type: 'string',
-            enum: ['checkin', 'redeem-growth', 'activate-today', 'probe', 'refresh-catalog', 'rescan-accounts', 'remove-account', 'clear-cooldowns', 'login-start', 'login-poll'],
+            enum: ['checkin', 'redeem-growth', 'activate-today', 'probe', 'refresh-catalog', 'rescan-accounts', 'remove-account', 'clear-cooldowns', 'login-start', 'login-poll', 'check-update', 'apply-update'],
           },
           params: { type: 'object', description: 'Action parameters: region, accountIds, accountId, loginId.' },
         },

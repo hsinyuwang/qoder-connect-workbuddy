@@ -1,5 +1,15 @@
 # 更新日志
 
+## 0.2.15
+
+- 内置自动更新（不经过 Qoder 插件市场、无需手动导入 ZIP）：
+  - 面板「接入」tab 新增 **五、插件更新**：检查更新 → 发现新版本后一键更新到 vX；
+  - CLI 新增 `update [--check] [--force] [--dir <dir>] [--json]`；
+  - 读取 GitHub Releases 最新 tag → 下载 `qoder-connect-workbuddy-<version>.zip` 与 `SHA256SUMS` → 校验 SHA256 与包结构 → 备份旧版本到 `~/.qoder-connect-workbuddy/backups/`（最多 3 份）→ 覆盖当前 Qoder 插件安装目录（保留 Qoder 注册的 `.qoder-plugin/plugin.json` 版本）→ 自动重启本地网关；失败自动回滚；完成后提示完全退出并重开 Qoder CN。
+  - 目标目录解析顺序：显式 `--dir` / `QODER_WORKBUDDY_UPDATE_DIR` → Qoder 注册表 `installed_plugins_(v2).json` 的 installPath → 当前包根（git 工作区默认拒绝）。
+  - `stopGateway` 在 pid 文件缺失/过期时通过系统监听端口查找网关进程并停止（便于更新后可靠重启网关）。
+  - 新增 `tests/updater.test.ts`（6 个用例：版本比较/ZIP 解析、检查更新、应用更新与保留清单、缺文件拒绝、端到端校验与篡改/缺 SHA256SUMS 拒绝、安装目录解析）。
+
 ## 0.2.14
 
 - 上下文窗口列改为紧凑格式：`960000` → `960K`、`1000000` → `1M`、`1500000` → `1.5M`（鼠标悬停显示原始 token 数）；`models` 命令行表格同步使用同一规则。

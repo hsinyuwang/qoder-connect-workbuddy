@@ -145,7 +145,7 @@ const App = {
     })
     return this.request('ui/initialize', {
       protocolVersion: '2026-01-26',
-      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.2.14' },
+      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.2.15' },
       appCapabilities: {},
     }).then((result) => {
       this.hostContext = (result && result.hostContext) || {}
@@ -234,6 +234,7 @@ const S = {
   login: null,          // { region, loginId, verificationUri, expiresIn, status, error }
   loginTimer: null,
   confirmRemove: null,
+  update: null,         // { check, applied, message } — in-page state of the 接入 tab updater
   busy: false,
 }
 
@@ -833,10 +834,37 @@ function viewSetup() {
        ['login [--region cn|global]', '浏览器 OAuth 登录新账号（可重复登录多账号）'],
        ['logout [--region cn|global]', '清除插件保存的登录凭据'],
        ['checkin [--claim] / benefits [--claim]', '每日签到、福利活动（默认只读）'],
+       ['update [--check] [--force] [--dir <dir>]', '从 GitHub Releases 检查并原地更新插件（自动校验 SHA256、备份并重启网关）'],
        ['doctor [--json]', '无令牌诊断报告']].map(([cmd, desc]) =>
         '<tr><td><code class="inline">qoder-connect-workbuddy ' + esc(cmd) + '</code></td><td>' + esc(desc) + '</td></tr>').join('') +
     '</tbody></table>' +
     '<div class="hint">在插件目录内可用 <code class="inline">node bin/qoder-connect-workbuddy.mjs &lt;command&gt;</code>，或把可执行文件加入 PATH。</div></section>'
+
+  const upd = S.update || null
+  const updCheck = upd && upd.check ? upd.check : null
+  html += '<section class="card"><div class="card-title">五、插件更新 <span class="sub">来自 GitHub Releases，不经过插件市场</span></div>' +
+    '<div class="hint">当前版本 v' + esc(snap.plugin.version) + ' · 更新源 <code class="inline">' + esc('hsinyuwang/qoder-connect-workbuddy') + '</code> 的最新 Release</div>'
+  if (upd && upd.applied) {
+    html += '<div class="banner ok">' + esc(upd.message || '更新完成。请完全退出并重新打开 Qoder CN 以加载新版本。') + '</div>'
+  } else if (updCheck && updCheck.ok === false) {
+    html += '<div class="banner err">' + esc(updCheck.error || '检查更新失败') + '</div>'
+  } else if (updCheck && updCheck.ok) {
+    if (updCheck.hasUpdate) {
+      html += '<div class="banner">发现新版本 <b>v' + esc(updCheck.latestVersion) + '</b>（当前 v' + esc(updCheck.currentVersion) + '）。更新会下载并校验 ZIP、备份后覆盖插件文件并重启网关，完成后需重新打开 Qoder CN。</div>'
+      if (updCheck.notes) html += '<details><summary>更新说明</summary><pre style="white-space:pre-wrap;font-size:12px;background:var(--card-soft);padding:10px;border-radius:8px">' + esc(updCheck.notes) + '</pre></details>'
+    } else {
+      html += '<div class="hint">已是最新版本（v' + esc(updCheck.currentVersion) + '）。</div>'
+    }
+  }
+  html += '<div class="row-tools">' +
+    '<button class="btn" data-action="check-update" ' + (S.busy ? 'disabled' : '') + '>检查更新</button>' +
+    (updCheck && updCheck.ok && updCheck.hasUpdate
+      ? '<button class="btn primary" data-action="apply-update" ' + (S.busy ? 'disabled' : '') + '>一键更新到 v' + esc(updCheck.latestVersion) + '</button>' +
+        (updCheck.releaseUrl ? '<button class="btn small" data-action="open-release" data-url="' + esc(updCheck.releaseUrl) + '">查看 Release</button>' : '')
+      : '') +
+    '</div>' +
+    '<div class="hint">流程：读取 GitHub Releases 最新版本 → 下载 ZIP 与 SHA256SUMS → 校验 SHA256 与包结构 → 备份到 <code class="inline">~/.qoder-connect-workbuddy/backups</code> 并覆盖当前插件目录（保留 Qoder 注册的插件清单版本）→ 自动重启本地网关。校验失败或写入失败会中止并回滚；仅信任 GitHub Releases 附件。</div>' +
+    '</section>'
   return html
 }
 
@@ -906,6 +934,38 @@ viewEl.addEventListener('click', (event) => {
     return
   }
   if (action === 'copy-diagnostics') { copyText(buildDiagnosticsText()); return }
+
+  if (action === 'check-update') {
+    void runAction('check-update', {}).then(d => {
+      if (!d) return
+      S.update = { check: d.check || null }
+      if (d.check && d.check.ok) {
+        toast(d.check.hasUpdate ? '发现新版本 v' + d.check.latestVersion + '（当前 v' + d.check.currentVersion + '）' : '已是最新版本 v' + d.check.currentVersion)
+      }
+      render()
+    })
+    return
+  }
+  if (action === 'apply-update') {
+    const latest = S.update && S.update.check && S.update.check.latestVersion
+    toast('正在下载并校验更新，请稍候…')
+    void runAction('apply-update', {}).then(d => {
+      if (!d) return
+      const upd = d.update || {}
+      S.update = { check: upd.check || null, applied: d.ok === true && upd.updated === true, message: upd.message || d.error || '' }
+      if (d.ok && upd.updated === true) toast(upd.message || '更新完成，请重启 Qoder CN')
+      else if (d.ok) toast((upd && upd.message) || '已是最新版本')
+      render()
+    })
+    return
+  }
+  if (action === 'open-release') {
+    const url = btn.dataset.url || ''
+    if (url && typeof App !== 'undefined' && App && typeof App.openLink === 'function') {
+      try { App.openLink(url) } catch (error) { toast(String(error && error.message ? error.message : error), 'err') }
+    }
+    return
+  }
 
   if (action === 'select-all-accounts') { void saveConfig({ ['regions.' + S.region + '.pool.selected']: null }); return }
   if (action === 'select-none-accounts') {

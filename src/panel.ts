@@ -35,6 +35,7 @@ import {
 import { checkGateway, gatewayBaseUrl, gatewayOrigin } from './daemon.ts'
 import { runSweep, localDay } from './automation.ts'
 import { hasUsage, readUsageStats } from './stats-store.ts'
+import { checkForUpdate, runUpdate } from './updater.ts'
 import { oauthPoll, oauthStart } from './oauth.ts'
 import { PLUGIN_NAME, WORKBUDDY_CONNECT_VERSION } from './version.ts'
 import { resolveWorkBuddyHome } from './host-peers.ts'
@@ -474,6 +475,8 @@ export interface PanelActionResult {
   action: string
   entries?: unknown[]
   login?: Record<string, unknown>
+  check?: Record<string, unknown>
+  update?: Record<string, unknown>
   error?: string
   code?: string
   snapshot?: Record<string, unknown>
@@ -562,6 +565,26 @@ export async function runPanelAction(
     case 'clear-cooldowns': {
       for (const r of region === undefined ? REGIONS : [region]) ctx.stacks[r].clearProbes()
       return { ok: true, action, snapshot: await buildSnapshot(ctx) }
+    }
+    case 'check-update': {
+      const check = await checkForUpdate({})
+      return {
+        ok: check.ok,
+        action,
+        check: check as unknown as Record<string, unknown>,
+        ...check.ok ? {} : { error: check.error ?? '检查更新失败', code: 'update_check_failed' },
+        snapshot: await buildSnapshot(ctx),
+      }
+    }
+    case 'apply-update': {
+      const result = await runUpdate({ config: ctx.config, restartGateway: true })
+      return {
+        ok: result.ok,
+        action,
+        update: result as unknown as Record<string, unknown>,
+        ...result.ok ? {} : { error: result.error ?? result.message, code: 'update_failed' },
+        snapshot: await buildSnapshot(ctx),
+      }
     }
     case 'login-start': {
       const target: WorkBuddyRegion = region ?? 'cn'

@@ -39,6 +39,7 @@ import type { StackLogger } from './stack.ts'
 import { oauthStart, oauthPoll } from './oauth.ts'
 import type { WorkBuddyRegion } from './upstream.ts'
 import { formatContextWindow } from './token-format.ts'
+import { checkForUpdate, runUpdate } from './updater.ts'
 
 const VERSION = WORKBUDDY_CONNECT_VERSION
 
@@ -642,6 +643,7 @@ async function main(argv: string[]): Promise<number> {
         '  checkin [--region r] [--claim]',
         '  benefits [--region r] [--claim]',
         '  doctor [--json]',
+        '  update [--check] [--force] [--dir <plugin dir>]  Check/install the latest GitHub Release in place',
         '',
         'Options: --home <dir>  override the plugin home (default ~/.qoder-connect-workbuddy)',
       ].join('\n'))
@@ -769,6 +771,35 @@ async function main(argv: string[]): Promise<number> {
     }
     case 'doctor':
       return cmdDoctor(config, flags, logger)
+    case 'update': {
+      const dirFlag = flags.get('dir')
+      const targetDir = typeof dirFlag === 'string' && dirFlag !== '' ? dirFlag : undefined
+      if (flagBool(flags, 'check')) {
+        const check = await checkForUpdate({})
+        if (flagBool(flags, 'json')) {
+          printJson(check)
+          return check.ok ? 0 : 1
+        }
+        if (!check.ok) {
+          print(`检查更新失败：${check.error ?? '未知错误'}`)
+          return 1
+        }
+        print(check.hasUpdate
+          ? `当前 v${check.currentVersion}，发现新版本 v${check.latestVersion}${check.releaseUrl === undefined ? '' : `（${check.releaseUrl}）`}`
+          : `当前已是最新版本 v${check.currentVersion}`)
+        return 0
+      }
+      const result = await runUpdate({ force: flagBool(flags, 'force'), ...targetDir === undefined ? {} : { targetDir }, config })
+      if (flagBool(flags, 'json')) {
+        printJson(result)
+        return result.ok ? 0 : 1
+      }
+      print(result.message)
+      if (result.updated) {
+        print('提示：请完全退出并重新打开 Qoder CN，让 MCP 服务器与设置面板加载新版本。')
+      }
+      return result.ok ? 0 : 1
+    }
     case 'mcp':
       return await runMcpCommand()
     default:

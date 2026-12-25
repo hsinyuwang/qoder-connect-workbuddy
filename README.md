@@ -1,4 +1,4 @@
-﻿# qoder-connect-workbuddy
+# qoder-connect-workbuddy
 
 <p><b>把本机登录的 WorkBuddy 模型（国内版与国际版）接入 Qoder：用 WorkBuddy 的积分消耗 Qoder 里的模型调用。</b></p>
 
@@ -119,6 +119,19 @@ curl http://127.0.0.1:17890/health
 
 ---
 
+## 升级（不经过插件市场，无需手动导入）
+
+- **面板**：打开插件设置页 → **接入** tab → **五、插件更新** → 点 **检查更新**；发现新版本后点 **一键更新到 vX**。
+- **命令行**：
+  ```bash
+  node bin/qoder-connect-workbuddy.mjs update --check   # 只检查最新 Release
+  node bin/qoder-connect-workbuddy.mjs update           # 下载、校验并原地更新
+  # 可选：--force 重装同版本；--dir <插件目录> 指定安装目录；--json 输出 JSON
+  ```
+- 流程：读取 GitHub Releases 最新 tag → 下载 `qoder-connect-workbuddy-<version>.zip` 与 `SHA256SUMS` → 校验 SHA256 与包结构 → 旧版本备份到 `~/.qoder-connect-workbuddy/backups/plugin-<version>-<时间>/`（最多保留 3 份）→ 覆盖当前 Qoder 插件安装目录（保留 Qoder 注册的 `.qoder-plugin/plugin.json` 版本）→ 自动重启本地网关 → **完全退出并重新打开 Qoder CN** 加载新的 MCP 服务与面板。
+- 安全：只信任 GitHub Releases 附件；`SHA256SUMS` 缺失/不匹配或 ZIP 结构异常会中止，写入中途失败自动回滚。可用 `QODER_WORKBUDDY_UPDATE_REPO=<owner/repo>` 覆盖更新源、`QODER_WORKBUDDY_UPDATE_DIR=<dir>` 指定安装目录（测试/多环境用）。
+- 升级不会动 `~/.qoder-connect-workbuddy/` 下的配置、登录 vault 与统计。
+
 ## 设置面板（应用型插件 UI，与 dsh 版设置卡同款）
 
 面板是 Qoder **应用型插件（MCP Apps `2026-01-26`）**：单文件 `templates/panel.html`（内联 CSS/JS，零外部资源），通过 MCP 服务器 `resources/read` 提供、`tools/call` 读写，数据全部落在 `config.json` 与插件 vault（不使用页面 localStorage 当持久层）。
@@ -135,7 +148,7 @@ curl http://127.0.0.1:17890/health
 | 分区 | 内容 |
 | --- | --- |
 | 账号 | **账号池与自动任务开关的唯一编辑处（按区域独立、即时生效）**：启用账号池 / 每天自动签到（仅国内版显示）/ 自动刷新即将过期的登录 / 自动兑换成长奖励 / 自动点亮「今日活跃」、积分安全线（creditFloor）、当前使用；「本池包含的账号」：全选/全不选、自动排序/手动排序、签到勾选的账号（仅国内版）/ 兑换勾选的账号 / 点亮勾选的账号 / 测试勾选的账号、+ 登录多账号（浏览器 OAuth）、重新检测账号、清除冷却；每行账号：勾选框、可用状态/最近测试、剩余天数进度条与续期日、剩余积分、设为当前/取消当前、测试、删除（二次确认）。国内版与国际版各存各的开关，互不影响 |
-| 接入 | 直接显示并一键复制 Qoder 自定义模型所需全部参数（无需命令行）：**Base URL**、「复制」按钮；**API Key** 默认打码，点「显示 API Key / 复制 API Key」才从插件读取明文（仅本机网关密钥）；**模型选择表格**（默认全不选；「↻ 刷新模型目录」+ 目录状态/最近错误提示；勾选模型 → 「复制勾选的 Model ID」/逐行「复制」，并列出名称·倍率、上下文窗口、视觉开关、思考档位供填写模型能力）；复制接入参数 JSON、MCP 工具表、命令行速查 |
+| 接入 | 直接显示并一键复制 Qoder 自定义模型所需全部参数（无需命令行）：**Base URL**、「复制」按钮；**API Key** 默认打码，点「显示 API Key / 复制 API Key」才从插件读取明文（仅本机网关密钥）；**模型选择表格**（默认全不选；「↻ 刷新模型目录」+ 目录状态/最近错误提示；勾选模型 → 「复制勾选的 Model ID」/逐行「复制」，并列出名称·倍率、上下文窗口、视觉开关、思考档位供填写模型能力）；复制接入参数 JSON、MCP 工具表、命令行速查；**五、插件更新**：检查更新 / 一键更新到最新 GitHub Release（校验 SHA256、备份、覆盖当前安装目录、重启网关，保留 Qoder 注册的插件清单版本） |
 | 能力 | 网关状态/监听地址/自动启动（Base URL 与 API Key 在「接入」tab）、默认区域与区域开关、请求行为（keepPromptLast、频道扰动策略、wireProfile、usageIdentity、sessionTitleModel）——草稿保存；账号池（开关/排序/积分安全线/账号勾选）与自动任务按区域在「账号」tab |
 | 诊断 | 只读事实表（版本、家目录、区域、上游域名、账号数/当前使用、账号池、目录状态与最近错误、请求统计、网关）＋账号冷却/探测记录＋配置原文（不含 API Key）＋一键复制诊断信息 |
 | 统计 | 剩余积分合计/3天内到期、请求/成功/失败/换号/已计积分（持久化，网关自定义模型请求与 MCP 调用均计入）、各账号剩余积分与套餐明细（剩余>0、月度/到期/重置时间）、按模型统计 |
@@ -147,7 +160,7 @@ curl http://127.0.0.1:17890/health
 | `workbuddy_panel_global` / `workbuddy_panel_thread` / `workbuddy_panel_settings` | 只读入口工具（`annotations.readOnlyHint: true`），返回首屏快照 `structuredContent` |
 | `workbuddy_panel_refresh` | 只读刷新快照（配置、账号、积分、模型目录、统计） |
 | `workbuddy_panel_set` | 白名单键路径的配置保存（带 `expectedRevision` 并发保护：修订号不一致返回 `revision_conflict`，不会覆盖别处的修改）；写入后热加载区域/账号池设置 |
-| `workbuddy_panel_action` | `checkin` / `redeem-growth` / `activate-today` / `probe` / `refresh-catalog` / `rescan-accounts` / `remove-account` / `clear-cooldowns` / `login-start` / `login-poll` |
+| `workbuddy_panel_action` | `checkin` / `redeem-growth` / `activate-today` / `probe` / `refresh-catalog` / `rescan-accounts` / `remove-account` / `clear-cooldowns` / `login-start` / `login-poll` / `check-update` / `apply-update` |
 | `workbuddy_panel_key` | 仅在面板里用户点击「显示 / 复制 API Key」时返回本地网关 API Key（App-only；快照与模型工具永不包含明文 Key） |
 
 > 安全：完整本地网关 API Key 默认**不进入页面**——快照只带打码 Key（如 `wbw-s…cdef`）；只有在面板里点击「显示 API Key / 复制 API Key」时，页面才通过 App-only 的 `workbuddy_panel_key` 读取明文（只属于本机回环网关，不是 WorkBuddy 账号令牌；面板关闭即清空，不写入日志或模型上下文）。配置保存只接受白名单字段并逐项校验类型；页面动态文本全部转义输出。
@@ -201,6 +214,7 @@ WorkBuddy
   checkin [--region r] [--claim]
   benefits [--region r] [--claim]
   doctor [--json]                     无令牌诊断报告（网关、配置、账号、目录状态、账号池冷却）
+  update [--check] [--force] [--dir <dir>] [--json]   检查并从 GitHub Releases 原地更新（SHA256 校验 + 备份 + 重启网关）
   mcp                                 （内部）启动 MCP stdio 服务器
 选项：--home <dir>                     覆盖插件家目录（默认 ~/.qoder-connect-workbuddy）
 ```
@@ -266,6 +280,7 @@ WorkBuddy
 | `.workbuddy-device.json` / `.workbuddy-device-profiles.json` | 设备身份盐与逐账号身份覆盖（用于上游出站头派生） |
 | `gateway.pid` | 后台网关进程号 |
 | `usage-stats.json` | 请求/积分统计计数（网关与 MCP 进程共享，重启保留；不含任何令牌） |
+| `backups/plugin-<version>-<时间>/` | 「一键更新 / update」前的旧版本插件备份（最多保留 3 份，只含插件代码，不含配置与凭据） |
 
 - 只有通过本插件完成登录的账号才会出现在账号列表与账号池中，凭据仅保存在插件自己的 vault（0600）；
 - 网关仅绑定 `127.0.0.1` 并要求本地 API Key；`/health` 只返回计数类信息，不含任何凭据；
@@ -295,7 +310,7 @@ WorkBuddy
 ```bash
 node scripts/build.mjs          # src/*.ts → lib/*.js（零依赖：Node 内置 stripTypeScriptTypes）
 node scripts/build.mjs --check  # 校验 lib/ 与 src/ 同步
-node scripts/run-tests.mjs      # 43 个测试（config / gateway / MCP / panel / ops / plugin-login / usage-stats；全部使用假上游且与真实凭据隔离）
+node scripts/run-tests.mjs      # 49 个测试（config / gateway / MCP / panel / ops / plugin-login / usage-stats / updater；全部使用假上游且与真实凭据隔离）
 node scripts/check-pii.mjs      # 隐私扫描（发布门禁）
 ```
 
@@ -343,7 +358,7 @@ node scripts/check-pii.mjs      # 隐私扫描（发布门禁）
 
 仓库内置两个工作流（`.github/workflows/`）：
 
-- **CI**（`ci.yml`）：push 到 `main` / PR 时跑 `build --check`、43 个测试、隐私扫描与插件校验。
+- **CI**（`ci.yml`）：push 到 `main` / PR 时跑 `build --check`、49 个测试、隐私扫描与插件校验。
 - **Release**（`release.yml`）：
   - 推送 `v*` tag → 校验三处版本号一致且 tag 等于 `v<version>`，构建、测试、打包
     `qoder-connect-workbuddy-<version>.zip` 与 `SHA256SUMS`，用 `CHANGELOG.md` 对应版本段落
