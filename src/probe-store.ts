@@ -95,6 +95,10 @@ export async function recordAccountProbe(region: WorkBuddyRegion, probe: Account
   try {
     await withFileLock(path, async () => {
       const current = await readAccountProbes() ?? emptyAccountProbes()
+      const existing = current.regions[region].find(item => item.accountId === probe.accountId)
+      // Out-of-order writes (two processes probing the same account) must not
+      // overwrite a newer result with an older one.
+      if (existing !== undefined && existing.atMs > probe.atMs) return
       const rest = current.regions[region].filter(item => item.accountId !== probe.accountId)
       current.regions[region] = [...rest, probe]
       current.updatedAtMs = Date.now()

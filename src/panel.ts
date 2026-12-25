@@ -489,6 +489,7 @@ export interface PanelActionResult {
   login?: Record<string, unknown>
   check?: Record<string, unknown>
   update?: Record<string, unknown>
+  gatewayCleared?: boolean
   error?: string
   code?: string
   snapshot?: Record<string, unknown>

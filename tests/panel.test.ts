@@ -303,6 +303,10 @@ test('probe-store persists concurrent upserts and tolerates a corrupt file', asy
     const updated = await readAccountProbes()
     assert.equal(updated?.regions.cn.length, 2)
     assert.equal(updated?.regions.cn.find(probe => probe.accountId === 'acc1')?.outcome, 'rate-limited')
+    // An older out-of-order result must not replace the newer one.
+    await recordAccountProbe('cn', { accountId: 'acc1', outcome: 'failed', atMs: 500, message: 'stale' })
+    const afterStale = await readAccountProbes()
+    assert.equal(afterStale?.regions.cn.find(probe => probe.accountId === 'acc1')?.outcome, 'rate-limited')
 
     await mkdir(dirname(accountProbesPath()), { recursive: true })
     await writeFile(accountProbesPath(), '{broken json')

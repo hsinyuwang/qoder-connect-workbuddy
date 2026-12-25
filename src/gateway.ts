@@ -720,7 +720,7 @@ export async function startGateway(options: GatewayOptions): Promise<GatewayHand
           const targets = regionParam === 'cn' || regionParam === 'global'
             ? [regionParam] as const
             : ['cn', 'global'] as const
-          for (const region of targets) stacks[region].clearProbes()
+          await Promise.all(targets.map(region => stacks[region].clearProbes()))
           writeJson(res, 200, { ok: true, cleared: [...targets] })
           return
         }
