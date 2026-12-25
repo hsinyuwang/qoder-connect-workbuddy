@@ -38,6 +38,10 @@ jobs:
             echo "::error::version mismatch between package.json, .qoder-plugin/plugin.json and src/version.ts"
             exit 1
           fi
+          if ! node scripts/changelog.mjs "$VERSION" --check; then
+            echo "::error::CHANGELOG.md is missing a \"## $VERSION\" section"
+            exit 1
+          fi
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             TAG="${GITHUB_REF_NAME}"
             if [ "$TAG" != "v$VERSION" ]; then
@@ -86,7 +90,7 @@ jobs:
         if: steps.version.outputs.tag != ''
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: node scripts/changelog.mjs "$VERSION" > release-notes.md
+        run: node scripts/changelog.mjs "$VERSION" --strict > release-notes.md
 
       - name: Create GitHub Release
         if: steps.version.outputs.tag != ''
