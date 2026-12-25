@@ -34,6 +34,7 @@ import {
 } from './stack.ts'
 import { checkGateway, gatewayBaseUrl, gatewayOrigin } from './daemon.ts'
 import { runSweep, localDay } from './automation.ts'
+import { hasUsage, readUsageStats } from './stats-store.ts'
 import { oauthPoll, oauthStart } from './oauth.ts'
 import { PLUGIN_NAME, WORKBUDDY_CONNECT_VERSION } from './version.ts'
 import { resolveWorkBuddyHome } from './host-peers.ts'
@@ -197,8 +198,30 @@ export async function buildSnapshot(ctx: PanelContext): Promise<Record<string, u
     }
   }
 
-  // The gateway process owns the live request counters and account probes; the
-  // MCP server's own stacks never see chat traffic. Merge them when reachable.
+  // Request/credit counters are persisted to usage-stats.json by BOTH the
+  // gateway process (custom-model HTTP traffic) and the MCP server process
+  // (`/workbuddy`, workbuddy_ask, …), so the panel reads the shared file first.
+  const persistedUsage = await readUsageStats().catch(() => undefined)
+  if (persistedUsage !== undefined) {
+    for (const region of REGIONS) {
+      const usage = persistedUsage.regions[region]
+      if (!hasUsage(usage)) continue
+      const target = regions[region] as Record<string, unknown> | undefined
+      if (target === undefined) continue
+      target['stats'] = {
+        requests: usage.requests,
+        successes: usage.successes,
+        failures: usage.failures,
+        failovers: usage.failovers,
+        credits: usage.credits,
+        byModel: Object.entries(usage.byModel).map(([modelId, row]) => ({ modelId, requests: row.requests, credits: row.credits })),
+      }
+    }
+  }
+
+  // The gateway process additionally owns the live account probes; merge them
+  // when reachable. Its in-memory counters are only a fallback when no
+  // persisted usage exists yet.
   if (health.running === true && config.gateway.apiKey !== '') {
     try {
       const response = await fetch(`${gatewayOrigin(config)}/stats`, {
@@ -211,7 +234,9 @@ export async function buildSnapshot(ctx: PanelContext): Promise<Record<string, u
           const remote = body.regions?.[region]
           const target = regions[region] as Record<string, unknown> | undefined
           if (remote === undefined || target === undefined) continue
-          if (isRecord(remote.stats)) target['stats'] = remote.stats
+          if (isRecord(remote.stats) && !(persistedUsage !== undefined && hasUsage(persistedUsage.regions[region]))) {
+            target['stats'] = remote.stats
+          }
           if (Array.isArray(remote.probes)) {
             // Merge: gateway probes (newest source of truth) + any local probes.
             const merged = new Map<string, Record<string, unknown>>()

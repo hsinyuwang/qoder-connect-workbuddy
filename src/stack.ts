@@ -20,6 +20,7 @@ import {
   type WorkBuddyCredential,
 } from './auth.ts'
 import { WorkBuddyCatalog, deriveCatalog, type WorkBuddyModelInfo } from './catalog.ts'
+import { bumpUsageStats } from './stats-store.ts'
 import { outcomeOfFailure } from './probe.ts'
 import {
   MODEL_BUSY_COOLDOWN_MS,
@@ -417,6 +418,7 @@ export class WorkBuddyStack {
     const row = this.stats.byModel.get(modelId) ?? { requests: 0, credits: 0 }
     row.requests += 1
     this.stats.byModel.set(modelId, row)
+    void bumpUsageStats(this.region, { requests: 1, modelId, modelRequests: 1 })
   }
 
   /** Add the credits an upstream stream reported (`usage.credit`) to the counters. */
@@ -426,6 +428,7 @@ export class WorkBuddyStack {
     const row = this.stats.byModel.get(modelId) ?? { requests: 0, credits: 0 }
     row.credits += credit
     this.stats.byModel.set(modelId, row)
+    void bumpUsageStats(this.region, { credits: credit, modelId, modelCredits: credit })
   }
 
   async modelsFresh(force = false): Promise<RegionModelRow[]> {
@@ -683,6 +686,7 @@ export class WorkBuddyStack {
         this.credits.delete(accountId)
         this.stats.successes += 1
         this.stats.failovers += attempts - 1
+        void bumpUsageStats(this.region, { successes: 1, ...attempts > 1 ? { failovers: attempts - 1 } : {} })
         return {
           ok: true,
           response: result.response,
@@ -712,6 +716,7 @@ export class WorkBuddyStack {
       lastFailure = { ok: false, status: 0, kind: 'server', message: 'request aborted by client' }
     }
     this.stats.failures += 1
+    void bumpUsageStats(this.region, { failures: 1 })
     return { ok: false, result: lastFailure, attempts, triedAccountIds: tried }
   }
 

@@ -145,7 +145,7 @@ const App = {
     })
     return this.request('ui/initialize', {
       protocolVersion: '2026-01-26',
-      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.2.11' },
+      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.2.12' },
       appCapabilities: {},
     }).then((result) => {
       this.hostContext = (result && result.hostContext) || {}
@@ -451,7 +451,7 @@ function viewAccounts() {
 
   let html = ''
   html += '<div class="hint">每个区域是独立账号池（' + REGION_LABEL[region] + ' / ' + (region === 'cn' ? 'copilot.tencent.com' : 'workbuddy.ai') + '），各有自己的账号、积分与模型；两边同时生效、互不影响。</div>'
-  html += '<div class="hint">本区已计价 ' + fmtNum(stats.requests) + ' 次请求，共 ' + fmtNum(stats.credits) + ' 积分（网关进程内存统计，重启清零）。</div>'
+  html += '<div class="hint">本区已计价 ' + fmtNum(stats.requests) + ' 次请求，共 ' + fmtNum(stats.credits) + ' 积分（网关与 MCP 请求均计入，持久保存）。</div>'
 
   if (r.accountsError) html += '<div class="banner err">读取账号失败：' + esc(r.accountsError) + '</div>'
 
@@ -668,7 +668,7 @@ function viewDiagnostics() {
       '<dt>账号池</dt><dd>' + (cfg.pool.enabled ? '开启' : '关闭') + ' · 排序 ' + esc(cfg.pool.mode || 'auto') + ' · 安全线 ' + esc(cfg.pool.creditFloor) + '</dd>' +
       '<dt>模型目录</dt><dd>' + (cat.live ? '实时' : '静态快照') + ' · ' + (r.models || []).length + ' 个模型 · 刷新于 ' + fmtDateTime(cat.fetchedAtMs) + '</dd>' +
       '<dt>目录最近错误</dt><dd>' + (cat.error ? '<span class="err">' + esc(String(cat.error).slice(0, 300)) + '</span>' : '无') + '</dd>' +
-      '<dt>请求统计（内存）</dt><dd>请求 ' + (stats.requests || 0) + ' · 成功 ' + (stats.successes || 0) + ' · 失败 ' + (stats.failures || 0) + ' · 换号 ' + (stats.failovers || 0) + ' · 已计积分 ' + fmtNum(stats.credits || 0) + '</dd>' +
+      '<dt>请求统计</dt><dd>请求 ' + (stats.requests || 0) + ' · 成功 ' + (stats.successes || 0) + ' · 失败 ' + (stats.failures || 0) + ' · 换号 ' + (stats.failovers || 0) + ' · 已计积分 ' + fmtNum(stats.credits || 0) + '</dd>' +
       '<dt>本地网关</dt><dd>' + esc(snap.gateway.baseUrl) + ' · ' + (snap.gateway.running ? '运行中' : '未运行') + ' · API Key ' + esc(snap.gateway.apiKeyMasked) + '</dd>' +
     '</dl></section>'
   html += '<section class="card"><div class="card-title">账号冷却 / 探测记录</div>' +
@@ -698,9 +698,9 @@ function viewStats() {
   let html = '<div class="hint">' + REGION_LABEL[region] + ' · 账号数 ' + accounts.length + '</div>'
   html += '<section class="card"><div class="card-title">积分与请求概览</div><div class="field-grid">' +
     statBox('剩余积分合计', fmtNum(total)) + statBox('3 天内到期', fmtNum(soon)) +
-    statBox('请求（内存）', fmtNum(stats.requests || 0)) + statBox('成功 / 失败 / 换号', (stats.successes || 0) + ' / ' + (stats.failures || 0) + ' / ' + (stats.failovers || 0)) +
-    statBox('已计积分（内存）', fmtNum(stats.credits || 0)) + '</div>' +
-    '<div class="hint">请求统计为网关进程内存态（重启清零）；积分读数为各账号只读查询结果（缓存 60 秒）。</div></section>'
+    statBox('请求', fmtNum(stats.requests || 0)) + statBox('成功 / 失败 / 换号', (stats.successes || 0) + ' / ' + (stats.failures || 0) + ' / ' + (stats.failovers || 0)) +
+    statBox('已计积分', fmtNum(stats.credits || 0)) + '</div>' +
+    '<div class="hint">请求与积分统计为持久化记录（网关自定义模型请求与 MCP 工具调用均计入，重启保留）；积分读数为各账号只读查询结果（缓存 60 秒）。</div></section>'
 
   html += '<section class="card"><div class="card-title">各账号剩余积分</div>'
   if (accounts.length === 0) html += '<div class="empty">暂无账号</div>'
@@ -721,7 +721,7 @@ function viewStats() {
   html += '</section>'
 
   const byModel = stats.byModel || []
-  html += '<section class="card"><div class="card-title">按模型统计（内存）</div>' +
+  html += '<section class="card"><div class="card-title">按模型统计</div>' +
     (byModel.length === 0 ? '<div class="empty">本次网关启动后还没有请求。</div>' :
       '<table class="table"><thead><tr><th>模型</th><th>请求数</th><th>已计积分</th></tr></thead><tbody>' +
       byModel.map(row => '<tr><td>' + esc(row.modelId) + '</td><td>' + row.requests + '</td><td>' + fmtNum(row.credits) + '</td></tr>').join('') + '</tbody></table>') +

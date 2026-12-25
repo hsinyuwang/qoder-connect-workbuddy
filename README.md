@@ -138,7 +138,7 @@ curl http://127.0.0.1:17890/health
 | 接入 | 直接显示并一键复制 Qoder 自定义模型所需全部参数（无需命令行）：**Base URL**、「复制」按钮；**API Key** 默认打码，点「显示 API Key / 复制 API Key」才从插件读取明文（仅本机网关密钥）；**模型选择表格**（默认全不选；「↻ 刷新模型目录」+ 目录状态/最近错误提示；勾选模型 → 「复制勾选的 Model ID」/逐行「复制」，并列出名称·倍率、上下文窗口、视觉开关、思考档位供填写模型能力）；复制接入参数 JSON、MCP 工具表、命令行速查 |
 | 能力 | 网关状态/监听地址/自动启动（Base URL 与 API Key 在「接入」tab）、默认区域与区域开关、账号池积分安全线、请求行为（keepPromptLast、频道扰动策略、wireProfile、usageIdentity、sessionTitleModel）——草稿保存；账号池开关/排序模式与自动任务在「账号」tab |
 | 诊断 | 只读事实表（版本、家目录、区域、上游域名、账号数/当前使用、账号池、目录状态与最近错误、请求统计、网关）＋账号冷却/探测记录＋配置原文（不含 API Key）＋一键复制诊断信息 |
-| 统计 | 剩余积分合计/3天内到期、请求/成功/失败/换号/已计积分、各账号剩余积分与套餐明细（剩余>0、月度/到期/重置时间）、按模型统计 |
+| 统计 | 剩余积分合计/3天内到期、请求/成功/失败/换号/已计积分（持久化，网关自定义模型请求与 MCP 调用均计入）、各账号剩余积分与套餐明细（剩余>0、月度/到期/重置时间）、按模型统计 |
 
 **面板专用 MCP 工具**（App-only：`visibility: ["app"]`，模型不可直接调用；仅当 MCP 客户端在 `initialize` 声明 `io.modelcontextprotocol/ui` + `text/html;profile=mcp-app` 时才在 `tools/list` 出现，普通 CLI 客户端自动降级为没有面板）：
 
@@ -265,6 +265,7 @@ WorkBuddy
 | `workbuddy-vault/<region>/<accountId>.json` | 插件登录的凭据（浏览器 OAuth 登录后写入，自动续期），0600 |
 | `.workbuddy-device.json` / `.workbuddy-device-profiles.json` | 设备身份盐与逐账号身份覆盖（用于上游出站头派生） |
 | `gateway.pid` | 后台网关进程号 |
+| `usage-stats.json` | 请求/积分统计计数（网关与 MCP 进程共享，重启保留；不含任何令牌） |
 
 - 只有通过本插件完成登录的账号才会出现在账号列表与账号池中，凭据仅保存在插件自己的 vault（0600）；
 - 网关仅绑定 `127.0.0.1` 并要求本地 API Key；`/health` 只返回计数类信息，不含任何凭据；
@@ -276,10 +277,10 @@ WorkBuddy
 - **非官方接口**：上游协议/端点可能随时变化；上游拒绝（`channel_reject`、`account_restricted`、`policy_reject` 等）时插件会如实返回错误，不会伪造回答。
 - 网关的 OpenAI 兼容面是 **Chat Completions API**（`/v1/chat/completions` 流式与非流式 + `/v1/models`）。Qoder「自定义接口」请选择 **OpenAI Compatible + Chat Completions API**；未实现 Responses API、Anthropic Messages、`/v1/embeddings` 等。
 - Qoder 自己的辅助请求（会话标题、Repo Wiki 等）若由 Qoder 用其他模型处理，仍按 Qoder 规则计费；本插件只承接被选中的自定义模型请求。
-- 网关进程内的账号冷却/探测状态是**内存态**（重启后清空）；账号池排序依赖每次读取的积分（缓存 60 秒）。
+- 网关进程内的账号冷却/探测状态是**内存态**（重启后清空）；请求/积分统计持久化到 `usage-stats.json`（网关与 MCP 调用均计入，重启保留）；账号池排序依赖每次读取的积分（缓存 60 秒）。
 - 未包含 dsh 版本的：输入框下方积分读数（Qoder 自身 UI 不开放该位置；`usage.credit` 已原样带回）、CodeBuddy CLI 桥接（`codebuddy_ask`）、凭据导入导出文件、批量账号可用性探测的独立批量接口（面板的「测试勾选的账号」用积分/签到只读请求替代）。
-- **设置面板依赖 Qoder Desktop 的 MCP Apps 宿主能力**（`io.modelcontextprotocol/ui`）。本仓库通过协议层测试（UI 能力协商、工具/资源元数据、入口工具与 `resources/read`、面板工具调用、配置保存与修订冲突、模板内容检查）与 Qoder 插件校验器验证；**未在真实 Qoder Desktop 窗口里做界面实机验收**。若页面未出现，请核对：Qoder Desktop 版本支持应用型插件、插件已重新导入 0.2.2 ZIP、`/plugins` 或扩展页无加载错误、`qoder-connect-workbuddy doctor` 正常；面板不可用时全部能力仍可用 CLI 与 MCP 工具完成。
-- 面板顶部的 6 个分区与 dsh 版设置卡对齐，但 **SDK tab（真实设备身份）** 改为「接入」指南；统计为网关进程内存统计（重启清零），不持久化历史账本。
+- **设置面板依赖 Qoder Desktop 的 MCP Apps 宿主能力**（`io.modelcontextprotocol/ui`）。本仓库通过协议层测试（UI 能力协商、工具/资源元数据、入口工具与 `resources/read`、面板工具调用、配置保存与修订冲突、模板内容检查）与 Qoder 插件校验器验证；**未在真实 Qoder Desktop 窗口里做界面实机验收**。若页面未出现，请核对：Qoder Desktop 版本支持应用型插件、插件已重新导入最新 Release 的 ZIP、`/plugins` 或扩展页无加载错误、`qoder-connect-workbuddy doctor` 正常；面板不可用时全部能力仍可用 CLI 与 MCP 工具完成。
+- 面板顶部为 5 个分区：账号 / 接入 / 能力 / 诊断 / 统计；请求与积分统计持久化在 `usage-stats.json`（网关与 MCP 调用均计入）。
 - `workbuddy_ask` / `workbuddy_generate_video` 可能运行较久（默认 180 秒 / 15 分钟上限，可用 `timeout_ms` 调整）；视频生成实际耗时取决于上游队列。
 - MCP 服务器与 SessionStart Hook 依赖 Qoder 对 `${QODER_PLUGIN_ROOT}` / `${QODER_NODE_RUNTIME}` 的展开（Qoder 插件规范支持）；若你的宿主版本不支持 Hook 变量，可手动 `start` 网关或依赖 MCP 自动启动。
 
@@ -294,7 +295,7 @@ WorkBuddy
 ```bash
 node scripts/build.mjs          # src/*.ts → lib/*.js（零依赖：Node 内置 stripTypeScriptTypes）
 node scripts/build.mjs --check  # 校验 lib/ 与 src/ 同步
-node scripts/run-tests.mjs      # 39 个测试（config / gateway / MCP / panel / ops / plugin-login；全部使用假上游且与真实凭据隔离）
+node scripts/run-tests.mjs      # 41 个测试（config / gateway / MCP / panel / ops / plugin-login / usage-stats；全部使用假上游且与真实凭据隔离）
 node scripts/check-pii.mjs      # 隐私扫描（发布门禁）
 ```
 
@@ -342,7 +343,7 @@ node scripts/check-pii.mjs      # 隐私扫描（发布门禁）
 
 仓库内置两个工作流（`.github/workflows/`）：
 
-- **CI**（`ci.yml`）：push 到 `main` / PR 时跑 `build --check`、39 个测试、隐私扫描与插件校验。
+- **CI**（`ci.yml`）：push 到 `main` / PR 时跑 `build --check`、41 个测试、隐私扫描与插件校验。
 - **Release**（`release.yml`）：
   - 推送 `v*` tag → 校验三处版本号一致且 tag 等于 `v<version>`，构建、测试、打包
     `qoder-connect-workbuddy-<version>.zip` 与 `SHA256SUMS`，用 `CHANGELOG.md` 对应版本段落
