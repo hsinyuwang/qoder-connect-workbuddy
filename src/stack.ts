@@ -20,6 +20,7 @@ import {
   type WorkBuddyCredential,
 } from './auth.ts'
 import { WorkBuddyCatalog, deriveCatalog, type WorkBuddyModelInfo } from './catalog.ts'
+import { readCatalogCacheSync, saveCatalogCache } from './catalog-store.ts'
 import { bumpUsageStats } from './stats-store.ts'
 import { clearAccountProbes, recordAccountProbe } from './probe-store.ts'
 import { outcomeOfFailure } from './probe.ts'
@@ -262,6 +263,20 @@ export class WorkBuddyStack {
       earlyRefreshEnabled: options.earlyRefreshEnabled ?? (() => this.regionConfig.refreshCredentials !== false),
     })
     this.catalog = options.catalog ?? new WorkBuddyCatalog(options.region)
+    if (options.catalog === undefined) {
+      // Hydrate from the last successful live refresh so a fresh stack (new MCP
+      // tool call / gateway restart) keeps the live roster & 刷新时间 instead of
+      // falling back to the static snapshot.
+      const cached = readCatalogCacheSync(options.region)
+      if (cached !== undefined) {
+        try {
+          this.catalog.set(cached.models, 'upstream', cached.degraded as never)
+          this.catalogFetchedAtMs = cached.fetchedAtMs
+        } catch (error: unknown) {
+          this.logger.warn(`qoder-connect-workbuddy: ignoring cached catalog (${String(error)})`)
+        }
+      }
+    }
     if (this.regionConfig.accountId !== undefined) {
       try {
         this.store.selectAccount(this.regionConfig.accountId)
@@ -351,6 +366,11 @@ export class WorkBuddyStack {
           this.catalog.set(models, 'upstream', read.degraded)
           this.catalogFetchedAtMs = Date.now()
           this.catalogError = undefined
+          await saveCatalogCache(this.region, {
+            fetchedAtMs: this.catalogFetchedAtMs,
+            models,
+            ...read.degraded === undefined ? {} : { degraded: read.degraded },
+          })
         }
       } catch (error: unknown) {
         this.catalogError = error instanceof Error ? error.message : String(error)

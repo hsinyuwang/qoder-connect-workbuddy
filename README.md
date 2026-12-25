@@ -281,6 +281,7 @@ WorkBuddy
 | `.workbuddy-device.json` / `.workbuddy-device-profiles.json` | 设备身份盐与逐账号身份覆盖（用于上游出站头派生） |
 | `gateway.pid` | 后台网关进程号 |
 | `usage-stats.json` | 请求/积分统计计数（网关与 MCP 进程共享，重启保留；不含任何令牌） |
+| `catalog-cache.json` | 各区域最近一次成功读取的实时模型目录缓存（跨工具调用、切换区域与重启保留刷新结果；不含令牌） |
 | `account-probes.json` | 面板账号测试结果（按区域保存，单账号测试不会清空其他账号的测试状态；不含任何令牌） |
 | `backups/plugin-<version>-<时间>/` | 「一键更新 / update」前的旧版本插件备份（最多保留 3 份，只含插件代码，不含配置与凭据） |
 
@@ -312,7 +313,7 @@ WorkBuddy
 ```bash
 node scripts/build.mjs          # src/*.ts → lib/*.js（零依赖：Node 内置 stripTypeScriptTypes）
 node scripts/build.mjs --check  # 校验 lib/ 与 src/ 同步
-node scripts/run-tests.mjs      # 53 个测试（config / gateway / MCP / panel / ops / plugin-login / usage-stats / updater；全部使用假上游且与真实凭据隔离）
+node scripts/run-tests.mjs      # 54 个测试（config / gateway / MCP / panel / ops / plugin-login / usage-stats / updater / catalog-cache；全部使用假上游且与真实凭据隔离）
 node scripts/check-pii.mjs      # 隐私扫描（发布门禁）
 ```
 
@@ -360,7 +361,7 @@ node scripts/check-pii.mjs      # 隐私扫描（发布门禁）
 
 仓库内置两个工作流（`.github/workflows/`）：
 
-- **CI**（`ci.yml`）：push 到 `main` / PR 时跑 `build --check`、53 个测试、隐私扫描与插件校验。
+- **CI**（`ci.yml`）：push 到 `main` / PR 时跑 `build --check`、54 个测试、隐私扫描与插件校验。
 - **Release**（`release.yml`）：
   - 推送 `v*` tag → 校验三处版本号一致且 tag 等于 `v<version>`，构建、测试、打包
     `qoder-connect-workbuddy-<version>.zip` 与 `SHA256SUMS`，用 `CHANGELOG.md` 对应版本段落
