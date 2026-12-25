@@ -191,6 +191,11 @@ test('runPanelAction: probe, checkin, redeem, activate, refresh-catalog, rescan,
 
     const rescan = await runPanelAction(fx.ctx, 'rescan-accounts', { region: 'cn' })
     assert.equal(rescan.ok, true)
+    // 重新检测会立即探测全部账号（不再是“仅清除忽略”），账号行不再停在“未测试”。
+    assert.equal(rescan.entries?.length, 2)
+    assert.equal((rescan.entries?.[0] as Record<string, unknown>)['ok'], true)
+    const rescanAccounts = ((rescan.snapshot?.['regions'] as Record<string, Record<string, unknown>>)['cn']!['accounts'] as Array<Record<string, unknown>>)
+    assert.equal((rescanAccounts[0]!['probe'] as Record<string, unknown>)['outcome'], 'ok')
 
     const clear = await runPanelAction(fx.ctx, 'clear-cooldowns', { region: 'cn' })
     assert.equal(clear.ok, true)

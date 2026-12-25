@@ -493,59 +493,7 @@ export async function runPanelAction(
       return { ok: entries.every(entry => entry.ok), action, entries, snapshot: await buildSnapshot(ctx) }
     }
     case 'probe': {
-      const filter = accountFilter(params)
-      const entries: Array<Record<string, unknown>> = []
-      for (const r of region === undefined ? REGIONS : [region]) {
-        if (ctx.config.regions[r].enabled === false) continue
-        const stack = ctx.stacks[r]
-        let accounts
-        try {
-          accounts = await stack.accounts()
-        } catch {
-          continue
-        }
-        for (const account of accounts) {
-          if (filter !== undefined && filter.length > 0 && !filter.some(item => account.id === item || account.id.startsWith(item))) continue
-          if (account.enterprise) {
-            entries.push({ region: r, accountId: account.id, accountName: account.name, ok: true, status: 'skipped-enterprise' })
-            continue
-          }
-          try {
-            let credential = await stack.store.credentialForUse(account.id, 'on-demand').catch(() => undefined)
-            if (credential === undefined) credential = await stack.store.credentialFor(account.id)
-            if (credential === undefined) throw new Error('credential unavailable')
-            let status
-            try {
-              status = await stack.client.fetchCheckinStatus(credential)
-            } catch (firstError: unknown) {
-              // A renewable token the edge refused (stale vault copy) gets ONE
-              // forced refresh-and-retry before the account is reported failed.
-              const renewed = await stack.store.refreshAfterSessionDead(credential).catch(() => undefined)
-              if (renewed === undefined || renewed.accessToken === credential.accessToken) throw firstError
-              credential = renewed
-              status = await stack.client.fetchCheckinStatus(credential)
-            }
-            const credits = await stack.creditsOf(account.id, true)
-            stack.recordProbe(account.id, 'ok', undefined, status.todayCheckedIn ? 'checked-in' : 'not-checked-in')
-            entries.push({
-              region: r,
-              accountId: account.id,
-              accountName: account.name,
-              ok: true,
-              status: status.todayCheckedIn ? 'checked-in' : 'not-checked-in',
-              credits: credits?.total ?? null,
-              streakDays: status.streakDays,
-            })
-          } catch (error: unknown) {
-            const raw = error instanceof Error ? error.message.slice(0, 300) : String(error)
-            const message = /gateway auth rejection|refused at the edge/i.test(raw)
-              ? '上游网关拒绝了这次请求（边缘 401，多为登录会话在别处刷新/过期或边缘抖动）；已尝试自动续期仍未通过，请重新登录后再测试'
-              : raw
-            stack.recordProbe(account.id, 'failed', message)
-            entries.push({ region: r, accountId: account.id, accountName: account.name, ok: false, status: 'failed', detail: message })
-          }
-        }
-      }
+      const entries = await probeRegionAccounts(ctx, region, accountFilter(params))
       return { ok: entries.every(entry => entry.ok), action, entries, snapshot: await buildSnapshot(ctx) }
     }
     case 'refresh-catalog': {
@@ -565,7 +513,10 @@ export async function runPanelAction(
         await ctx.stacks[r].store.clearDismissals().catch(() => false)
         ctx.stacks[r].invalidateCredits()
       }
-      return { ok: true, action, snapshot: await buildSnapshot(ctx) }
+      // 重新检测 = 重新扫描账号 + 立即逐个探测（可用性 / 积分 / 今日签到），
+      // 这样账号行不会停在“未测试”。
+      const entries = await probeRegionAccounts(ctx, region, undefined)
+      return { ok: entries.every(entry => entry.ok), action, entries, snapshot: await buildSnapshot(ctx) }
     }
     case 'remove-account': {
       const accountId = typeof params['accountId'] === 'string' ? params['accountId'] : ''
@@ -636,6 +587,67 @@ export async function runPanelAction(
     default:
       throw new OpError(`unknown panel action: ${action}`, 'invalid_args', 400)
   }
+}
+
+/** Probe accounts in one (or every) region: availability, credits and today's check-in. */
+async function probeRegionAccounts(
+  ctx: PanelContext,
+  region: WorkBuddyRegion | undefined,
+  filter: string[] | undefined,
+): Promise<Array<Record<string, unknown>>> {
+  const entries: Array<Record<string, unknown>> = []
+  for (const r of region === undefined ? REGIONS : [region]) {
+    if (ctx.config.regions[r].enabled === false) continue
+    const stack = ctx.stacks[r]
+    let accounts
+    try {
+      accounts = await stack.accounts()
+    } catch {
+      continue
+    }
+    for (const account of accounts) {
+      if (filter !== undefined && filter.length > 0 && !filter.some(item => account.id === item || account.id.startsWith(item))) continue
+      if (account.enterprise) {
+        entries.push({ region: r, accountId: account.id, accountName: account.name, ok: true, status: 'skipped-enterprise' })
+        continue
+      }
+      try {
+        let credential = await stack.store.credentialForUse(account.id, 'on-demand').catch(() => undefined)
+        if (credential === undefined) credential = await stack.store.credentialFor(account.id)
+        if (credential === undefined) throw new Error('credential unavailable')
+        let status
+        try {
+          status = await stack.client.fetchCheckinStatus(credential)
+        } catch (firstError: unknown) {
+          // A renewable token the edge refused (stale vault copy) gets ONE
+          // forced refresh-and-retry before the account is reported failed.
+          const renewed = await stack.store.refreshAfterSessionDead(credential).catch(() => undefined)
+          if (renewed === undefined || renewed.accessToken === credential.accessToken) throw firstError
+          credential = renewed
+          status = await stack.client.fetchCheckinStatus(credential)
+        }
+        const credits = await stack.creditsOf(account.id, true)
+        stack.recordProbe(account.id, 'ok', undefined, status.todayCheckedIn ? 'checked-in' : 'not-checked-in')
+        entries.push({
+          region: r,
+          accountId: account.id,
+          accountName: account.name,
+          ok: true,
+          status: status.todayCheckedIn ? 'checked-in' : 'not-checked-in',
+          credits: credits?.total ?? null,
+          streakDays: status.streakDays,
+        })
+      } catch (error: unknown) {
+        const raw = error instanceof Error ? error.message.slice(0, 300) : String(error)
+        const message = /gateway auth rejection|refused at the edge/i.test(raw)
+          ? '上游网关拒绝了这次请求（边缘 401，多为登录会话在别处刷新/过期或边缘抖动）；已尝试自动续期仍未通过，请重新登录后再测试'
+          : raw
+        stack.recordProbe(account.id, 'failed', message)
+        entries.push({ region: r, accountId: account.id, accountName: account.name, ok: false, status: 'failed', detail: message })
+      }
+    }
+  }
+  return entries
 }
 
 /** Convenience for callers that only hold a config document. */

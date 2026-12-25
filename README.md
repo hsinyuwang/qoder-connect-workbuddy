@@ -89,7 +89,7 @@ SessionStart Hook 与 MCP 启动时都会通过健康检查确保网关在运行
 
 1. 把本目录打成 ZIP（ZIP 根目录直接包含 `.qoder-plugin/plugin.json`）：
    ```powershell
-   Compress-Archive -Path .qoder-plugin, .mcp.json, skills, commands, hooks, lib, templates, bin, README.md, LICENSE, THIRD_PARTY_NOTICES.md -DestinationPath ..\qoder-connect-workbuddy-0.2.10.zip
+   Compress-Archive -Path .qoder-plugin, .mcp.json, skills, commands, hooks, lib, templates, bin, README.md, LICENSE, THIRD_PARTY_NOTICES.md -DestinationPath ..\qoder-connect-workbuddy-0.2.11.zip
    ```
 2. 打开 Qoder → **扩展 → 插件 → 添加插件 → 导入插件**，选择该 ZIP，启用 `Qoder Connect WorkBuddy`。
 3. 插件会在 Qoder 启动任务时启动 MCP 服务器（并尝试自动拉起本地网关）。

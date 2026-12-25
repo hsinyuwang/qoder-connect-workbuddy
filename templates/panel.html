@@ -145,7 +145,7 @@ const App = {
     })
     return this.request('ui/initialize', {
       protocolVersion: '2026-01-26',
-      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.2.10' },
+      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.2.11' },
       appCapabilities: {},
     }).then((result) => {
       this.hostContext = (result && result.hostContext) || {}
@@ -916,7 +916,16 @@ viewEl.addEventListener('click', (event) => {
   if (action === 'batch-redeem') { void batch('redeem-growth', r); return }
   if (action === 'batch-activate') { void batch('activate-today', r); return }
   if (action === 'batch-probe') { void batchProbe(r); return }
-  if (action === 'rescan-accounts') { void runAction('rescan-accounts', { region: S.region }).then(d => { if (d) toast('已重新检测账号'); }); return }
+  if (action === 'rescan-accounts') {
+    void runAction('rescan-accounts', { region: S.region }).then(d => {
+      if (!d) return
+      const entries = d.entries || []
+      if (entries.length === 0) { toast('已重新检测账号：本区没有已登录账号'); return }
+      const lines = entries.map(e => (e.accountName || String(e.accountId).slice(0, 8)) + '：' + (e.ok === false ? '失败 · ' + (e.detail || '') : '可用 · 剩余积分 ' + fmtNum(e.credits) + (e.status === 'checked-in' ? ' · 今日已签到' : e.status === 'not-checked-in' ? ' · 今日未签到' : '')))
+      toast('重新检测完成\n' + lines.join('\n'), entries.some(e => e.ok === false) ? 'err' : '')
+    })
+    return
+  }
   if (action === 'clear-cooldowns') { void runAction('clear-cooldowns', { region: S.region }).then(d => { if (d) toast('已清除所有账号冷却'); }); return }
   if (action === 'set-current') { void saveConfig({ [`regions.${S.region}.accountId`]: accountId }); return }
   if (action === 'unset-current') { void saveConfig({ [`regions.${S.region}.accountId`]: null }); return }
