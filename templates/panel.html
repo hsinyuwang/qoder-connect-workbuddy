@@ -145,7 +145,7 @@ const App = {
     })
     return this.request('ui/initialize', {
       protocolVersion: '2026-01-26',
-      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.2.16' },
+      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.2.17' },
       appCapabilities: {},
     }).then((result) => {
       this.hostContext = (result && result.hostContext) || {}
@@ -474,10 +474,8 @@ function viewAccounts() {
   html += '<div class="hint">以下开关只作用于当前区域（' + REGION_LABEL[region] + '），修改国内版不会影响国际版。</div>'
   html += toggleRow('regions.' + region + '.pool.enabled', pool.enabled !== false, '启用账号池',
     '开启：由账号池为每次请求挑号；只有可换号的失败才换下一个——请求本身不合法、模型繁忙、平台排队、渠道校验这四类不换（换号只会为同一个拒绝白烧一次配额）。关闭：你选的账号服务每一次请求，失败如实报错。')
-  if (region === 'cn') {
-    html += toggleRow('regions.' + region + '.autoCheckin', regionCfg.autoCheckin === true, '每天自动签到',
-      '开启：插件在后台为勾选进池的账号领取每日签到，一天一次。它先读状态、已签到的不重复领取，所以重启也不会多领。关闭：不点按钮就什么都不会发生。漏一天会断连签。')
-  }
+  html += toggleRow('regions.' + region + '.autoCheckin', regionCfg.autoCheckin === true, '每天自动签到',
+    '开启：插件在后台为勾选进池的账号领取每日签到，一天一次（国内版与国际版均支持，奖励积分以账号实际签到结果为准）。它先读状态、已签到的不重复领取，所以重启也不会多领。关闭：不点按钮就什么都不会发生。漏一天会断连签。')
   html += toggleRow('regions.' + region + '.refreshCredentials', regionCfg.refreshCredentials !== false, '自动刷新即将过期的登录',
     '作用于插件登录的账号。开启：可续期登录距到期不足 5 天，或不足自身寿命四分之一（取更早者）时，使用该账号会提前刷新；后台轮次只检查可续期的池成员。关闭：不提前刷新，到期或遇到鉴权失败时才续期。')
   html += toggleRow('regions.' + region + '.growthRedeem', regionCfg.growthRedeem === true, '自动兑换成长奖励',
@@ -487,9 +485,7 @@ function viewAccounts() {
   html += '<div class="row-tools"><label class="toggle-label" for="pool-credit-floor">积分安全线（creditFloor）</label>' +
     '<input id="pool-credit-floor" type="number" min="0" step="1" data-pool-floor="' + esc(region) + '" value="' + esc(pool.creditFloor ?? 0) + '" style="width:96px">' +
     '<span class="faint">低于此剩余积分的账号不参与排队；0 = 不设门槛（修改后失焦/回车保存）</span></div>'
-  if (region === 'cn') {
-    html += '<div class="hint">今日：' + (accounts.length === 0 ? '暂无账号' : todayChecked + ' / ' + accounts.length + ' 个账号已签（以最近一次测试/签到结果为准）') + '</div>'
-  }
+  html += '<div class="hint">今日：' + (accounts.length === 0 ? '暂无账号' : todayChecked + ' / ' + accounts.length + ' 个账号已签（以最近一次测试/签到结果为准）') + '</div>'
   html += '</section>'
 
   // 账号列表 card
@@ -501,7 +497,7 @@ function viewAccounts() {
     '<button class="btn small' + ((pool.mode || 'auto') === 'manual' ? ' primary' : '') + '" data-action="sort-manual">手动排序</button></div>'
 
   html += '<div class="row-tools">' +
-    (region === 'cn' ? '<button class="btn primary" data-action="batch-checkin" ' + (checkedCount === 0 || S.busy ? 'disabled' : '') + '>签到勾选的账号</button>' : '') +
+    '<button class="btn primary" data-action="batch-checkin" ' + (checkedCount === 0 || S.busy ? 'disabled' : '') + '>签到勾选的账号</button>' +
     '<button class="btn" data-action="batch-redeem" ' + (checkedCount === 0 || S.busy ? 'disabled' : '') + '>兑换勾选的账号</button>' +
     '<button class="btn" data-action="batch-activate" ' + (checkedCount === 0 || S.busy ? 'disabled' : '') + '>点亮勾选的账号</button>' +
     '<button class="btn" data-action="batch-probe" ' + (checkedCount === 0 || S.busy ? 'disabled' : '') + '>测试勾选的账号</button>' +

@@ -101,9 +101,7 @@ export async function runSweep(
       const name = accountNameOf(credential, account.name || account.id.slice(0, 8))
 
       if (options.checkin === true) {
-        if (region !== 'cn') {
-          entries.push({ region, accountId: account.id, accountName: name, action: 'checkin', ok: false, status: 'unsupported-region', detail: '国际版没有每日签到（每日签到仅国内版提供）' })
-        } else if (account.enterprise) {
+        if (account.enterprise) {
           entries.push({ region, accountId: account.id, accountName: name, action: 'checkin', ok: true, status: 'skipped-enterprise' })
         } else {
           try {
@@ -269,8 +267,8 @@ export function startAutomationScheduler(
     const enabledActions = (region: WorkBuddyRegion): { checkin: boolean; redeem: boolean; activate: boolean } => {
       const rc = config.regions[region]
       return {
-        // Daily check-in exists only for the mainland region.
-        checkin: region === 'cn' && rc.autoCheckin === true,
+        // Both regions expose the daily check-in; the reward amount comes from upstream.
+        checkin: rc.autoCheckin === true,
         redeem: rc.growthRedeem === true,
         activate: rc.growthActivity === true,
       }

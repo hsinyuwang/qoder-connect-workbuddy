@@ -589,11 +589,6 @@ export async function checkin(
     for (const account of accounts) {
       if (options?.account_id !== undefined && !account.id.startsWith(options.account_id)) continue
       const row: CheckinResult = { region, accountId: account.id, name: account.name, enterprise: account.enterprise }
-      if (region !== 'cn') {
-        row.error = 'international accounts have no daily check-in (每日签到仅国内版提供)'
-        out.push(row)
-        continue
-      }
       if (account.enterprise) {
         row.error = 'enterprise accounts have no consumer daily check-in'
         out.push(row)

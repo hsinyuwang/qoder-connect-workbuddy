@@ -674,50 +674,29 @@ async function probeRegionAccounts(
         let credential = await stack.store.credentialForUse(account.id, 'on-demand').catch(() => undefined)
         if (credential === undefined) credential = await stack.store.credentialFor(account.id)
         if (credential === undefined) throw new Error('credential unavailable')
-        if (r === 'cn') {
-          let status
-          try {
-            status = await stack.client.fetchCheckinStatus(credential)
-          } catch (firstError: unknown) {
-            // A renewable token the edge refused (stale vault copy) gets ONE
-            // forced refresh-and-retry before the account is reported failed.
-            const renewed = await stack.store.refreshAfterSessionDead(credential).catch(() => undefined)
-            if (renewed === undefined || renewed.accessToken === credential.accessToken) throw firstError
-            credential = renewed
-            status = await stack.client.fetchCheckinStatus(credential)
-          }
-          const credits = await stack.creditsOf(account.id, true)
-          await stack.recordProbe(account.id, 'ok', undefined, status.todayCheckedIn ? 'checked-in' : 'not-checked-in')
-          entries.push({
-            region: r,
-            accountId: account.id,
-            accountName: account.name,
-            ok: true,
-            status: status.todayCheckedIn ? 'checked-in' : 'not-checked-in',
-            credits: credits?.total ?? null,
-            streakDays: status.streakDays,
-          })
-        } else {
-          // 国际版没有每日签到：只校验凭据并读取积分。
-          let credits
-          try {
-            credits = await stack.client.fetchCredits(credential)
-          } catch (firstError: unknown) {
-            const renewed = await stack.store.refreshAfterSessionDead(credential).catch(() => undefined)
-            if (renewed === undefined || renewed.accessToken === credential.accessToken) throw firstError
-            credential = renewed
-            credits = await stack.client.fetchCredits(credential)
-          }
-          await stack.recordProbe(account.id, 'ok', undefined, 'available')
-          entries.push({
-            region: r,
-            accountId: account.id,
-            accountName: account.name,
-            ok: true,
-            status: 'available',
-            credits: credits.total ?? null,
-          })
+        // Both regions expose the daily check-in status; the reward amount comes from upstream.
+        let status
+        try {
+          status = await stack.client.fetchCheckinStatus(credential)
+        } catch (firstError: unknown) {
+          // A renewable token the edge refused (stale vault copy) gets ONE
+          // forced refresh-and-retry before the account is reported failed.
+          const renewed = await stack.store.refreshAfterSessionDead(credential).catch(() => undefined)
+          if (renewed === undefined || renewed.accessToken === credential.accessToken) throw firstError
+          credential = renewed
+          status = await stack.client.fetchCheckinStatus(credential)
         }
+        const credits = await stack.creditsOf(account.id, true)
+        await stack.recordProbe(account.id, 'ok', undefined, status.todayCheckedIn ? 'checked-in' : 'not-checked-in')
+        entries.push({
+          region: r,
+          accountId: account.id,
+          accountName: account.name,
+          ok: true,
+          status: status.todayCheckedIn ? 'checked-in' : 'not-checked-in',
+          credits: credits?.total ?? null,
+          streakDays: status.streakDays,
+        })
       } catch (error: unknown) {
         const raw = error instanceof Error ? error.message.slice(0, 300) : String(error)
         const message = /gateway auth rejection|refused at the edge/i.test(raw)

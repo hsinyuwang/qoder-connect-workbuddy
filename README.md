@@ -147,7 +147,7 @@ curl http://127.0.0.1:17890/health
 
 | 分区 | 内容 |
 | --- | --- |
-| 账号 | **账号池与自动任务开关的唯一编辑处（按区域独立、即时生效）**：启用账号池 / 每天自动签到（仅国内版显示）/ 自动刷新即将过期的登录 / 自动兑换成长奖励 / 自动点亮「今日活跃」、积分安全线（creditFloor）、当前使用；「本池包含的账号」：全选/全不选、自动排序/手动排序、签到勾选的账号（仅国内版）/ 兑换勾选的账号 / 点亮勾选的账号 / 测试勾选的账号、+ 登录多账号（浏览器 OAuth）、重新检测账号、清除冷却；每行账号：勾选框、可用状态/最近测试、剩余天数进度条与续期日、剩余积分、设为当前/取消当前、测试、删除（二次确认）。国内版与国际版各存各的开关，互不影响 |
+| 账号 | **账号池与自动任务开关的唯一编辑处（按区域独立、即时生效）**：启用账号池 / 每天自动签到（国内版与国际版均支持，奖励积分以账号实际签到结果为准）/ 自动刷新即将过期的登录 / 自动兑换成长奖励 / 自动点亮「今日活跃」、积分安全线（creditFloor）、当前使用；「本池包含的账号」：全选/全不选、自动排序/手动排序、签到勾选的账号 / 兑换勾选的账号 / 点亮勾选的账号 / 测试勾选的账号、+ 登录多账号（浏览器 OAuth）、重新检测账号、清除冷却；每行账号：勾选框、可用状态/最近测试、剩余天数进度条与续期日、剩余积分、设为当前/取消当前、测试、删除（二次确认）。国内版与国际版各存各的开关，互不影响 |
 | 接入 | 直接显示并一键复制 Qoder 自定义模型所需全部参数（无需命令行）：**Base URL**、「复制」按钮；**API Key** 默认打码，点「显示 API Key / 复制 API Key」才从插件读取明文（仅本机网关密钥）；**模型选择表格**（默认全不选；「↻ 刷新模型目录」+ 目录状态/最近错误提示；勾选模型 → 「复制勾选的 Model ID」/逐行「复制」，并列出名称·倍率、上下文窗口、视觉开关、思考档位供填写模型能力）；复制接入参数 JSON、MCP 工具表、命令行速查 |
 | 能力 | 网关状态/监听地址/自动启动（Base URL 与 API Key 在「接入」tab）、默认区域与区域开关、请求行为（keepPromptLast、频道扰动策略、wireProfile、usageIdentity、sessionTitleModel）——草稿保存；账号池（开关/排序/积分安全线/账号勾选）与自动任务按区域在「账号」tab |
 | 诊断 | 只读事实表（版本、家目录、区域、上游域名、账号数/当前使用、账号池、目录状态与最近错误、请求统计、网关）＋账号冷却/探测记录＋配置原文（不含 API Key）＋一键复制诊断信息 |
@@ -249,7 +249,7 @@ WorkBuddy
         "order": ["…"],           // 可选：手动账号顺序
         "selected": ["…"]         // 可选：勾选参与池轮换/批量操作的账号；缺省 = 全部；["__none__"] = 全不选
       },
-      "autoCheckin": false,       // 每天自动签到（仅国内版执行）
+      "autoCheckin": false,       // 每天自动签到（国内版与国际版均支持，奖励金额以上游实际返回为准）
       "growthRedeem": false,      // 自动兑换成长奖励（两区各自独立）
       "growthActivity": false,    // 自动点亮「今日活跃」（两区各自独立，会消耗少量积分）
       "refreshCredentials": true  // 自动刷新即将过期的可续期登录（两区各自独立）
@@ -312,7 +312,7 @@ WorkBuddy
 ```bash
 node scripts/build.mjs          # src/*.ts → lib/*.js（零依赖：Node 内置 stripTypeScriptTypes）
 node scripts/build.mjs --check  # 校验 lib/ 与 src/ 同步
-node scripts/run-tests.mjs      # 51 个测试（config / gateway / MCP / panel / ops / plugin-login / usage-stats / updater；全部使用假上游且与真实凭据隔离）
+node scripts/run-tests.mjs      # 52 个测试（config / gateway / MCP / panel / ops / plugin-login / usage-stats / updater；全部使用假上游且与真实凭据隔离）
 node scripts/check-pii.mjs      # 隐私扫描（发布门禁）
 ```
 
@@ -360,7 +360,7 @@ node scripts/check-pii.mjs      # 隐私扫描（发布门禁）
 
 仓库内置两个工作流（`.github/workflows/`）：
 
-- **CI**（`ci.yml`）：push 到 `main` / PR 时跑 `build --check`、49 个测试、隐私扫描与插件校验。
+- **CI**（`ci.yml`）：push 到 `main` / PR 时跑 `build --check`、50 个测试、隐私扫描与插件校验。
 - **Release**（`release.yml`）：
   - 推送 `v*` tag → 校验三处版本号一致且 tag 等于 `v<version>`，构建、测试、打包
     `qoder-connect-workbuddy-<version>.zip` 与 `SHA256SUMS`，用 `CHANGELOG.md` 对应版本段落

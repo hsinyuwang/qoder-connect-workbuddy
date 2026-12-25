@@ -6,7 +6,7 @@ test.after(() => cleanupIsolation())
 import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { OpError, ask, createStacks, defaultModelFor, normalizeRegion, readAllCredits, stripRegionPrefix, toDataUrl } from '../src/ops.ts'
+import { OpError, ask, checkin, createStacks, defaultModelFor, normalizeRegion, readAllCredits, stripRegionPrefix, toDataUrl } from '../src/ops.ts'
 import { FakeClient, FakeStore, catalogOf, fakeChoice, fakeCredential, failureResult, makeConfig, okSse, sseResult } from './helpers.ts'
 
 function stacksFor(options?: { chatHandler?: ConstructorParameters<typeof FakeClient>[0] extends infer O ? O extends { chatHandler?: infer H } ? H : never : never; credits?: number }) {
@@ -29,6 +29,23 @@ const logger = { warn: () => undefined, error: () => undefined }
 test('defaultModelFor prefers deepseek-v4.1-flash, then a free model, then the first', () => {
   const { stacks } = stacksFor()
   assert.equal(defaultModelFor(stacks.cn), 'deepseek-v4.1-flash')
+})
+
+test('checkin supports both regions (global accounts can claim the daily check-in too)', async () => {
+  const config = makeConfig()
+  const globalStore = new FakeStore([{ choice: fakeChoice('gacc', { selected: true }), credential: fakeCredential('gacc') }])
+  const globalClient = new FakeClient()
+  const stacks = createStacks(config, logger, {
+    cn: { store: new FakeStore([]) as never, client: new FakeClient() as never, catalog: catalogOf('cn') },
+    global: { store: globalStore as never, client: globalClient as never, catalog: catalogOf('global') },
+  })
+  const readOnly = await checkin(config, stacks, { region: 'global' })
+  assert.equal(readOnly.length, 1)
+  assert.equal(readOnly[0]?.error, undefined)
+  assert.equal((readOnly[0]?.status as { todayCheckedIn?: boolean } | undefined)?.todayCheckedIn, false)
+  const claimed = await checkin(config, stacks, { region: 'global', claim: true })
+  assert.equal(claimed[0]?.claim?.['credit'], 10)
+  assert.equal(claimed[0]?.error, undefined)
 })
 
 test('stripRegionPrefix and normalizeRegion', () => {
