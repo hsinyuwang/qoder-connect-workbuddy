@@ -145,7 +145,7 @@ const App = {
     })
     return this.request('ui/initialize', {
       protocolVersion: '2026-01-26',
-      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.2.13' },
+      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.2.14' },
       appCapabilities: {},
     }).then((result) => {
       this.hostContext = (result && result.hostContext) || {}
@@ -241,6 +241,16 @@ const esc = (value) => String(value === null || value === undefined ? '' : value
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
 const fmtNum = (value) => typeof value === 'number' && Number.isFinite(value)
   ? (Math.round(value * 100) / 100).toLocaleString('zh-CN', { maximumFractionDigits: 2 }) : '-'
+/* 960000 -> 960K, 1000000 -> 1M, 1500000 -> 1.5M */
+function fmtTokens(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return '-'
+  if (value >= 1000000) {
+    const m = Math.round(value / 100000) / 10
+    return (Number.isInteger(m) ? String(m) : m.toFixed(1)) + 'M'
+  }
+  if (value >= 1000) return Math.round(value / 1000) + 'K'
+  return String(Math.round(value))
+}
 const fmtDate = (ms) => ms ? new Date(ms).toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' }) : '-'
 const fmtDateTime = (ms) => ms ? new Date(ms).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-'
 const fmtTime = (ms) => ms ? new Date(ms).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) : '-'
@@ -790,7 +800,7 @@ function viewSetup() {
       html += '<tr><td><input type="checkbox" aria-label="选择 ' + esc(m.name) + '" data-setup-model="' + esc(m.id) + '" ' + (picked.has(m.id) ? 'checked ' : '') + '></td>' +
         '<td><code class="inline">' + esc(m.gatewayId) + '</code></td>' +
         '<td>' + esc(m.name) + ' <span class="faint">· ' + esc(mult) + '</span></td>' +
-        '<td>' + esc(String(m.contextWindow)) + '</td>' +
+        '<td title="' + esc(String(m.contextWindow)) + ' tokens">' + esc(fmtTokens(m.contextWindow)) + '</td>' +
         '<td>' + (m.supportsImages ? '开' : '关') + '</td>' +
         '<td>' + esc(efforts) + (reasoning.defaultEffort ? ' <span class="faint">默认 ' + esc(reasoning.defaultEffort) + '</span>' : '') + '</td>' +
         '<td><button class="btn small" data-action="copy-one-model-id" data-model-id="' + esc(m.gatewayId) + '">复制</button></td></tr>'

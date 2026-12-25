@@ -335,3 +335,23 @@ test('panel inline script parses as valid JavaScript', async () => {
   const script = html.slice(start + '<script>'.length, end)
   assert.doesNotThrow(() => new vm.Script(script, { filename: 'panel-inline.js' }))
 })
+
+test('context window column uses compact K/M formatting', async () => {
+  const html = await readFile(fileURLToPath(new URL('../templates/panel.html', import.meta.url)), 'utf8')
+  const body = functionBody(html, 'fmtTokens')
+  const fmtTokens = new Function(`${body}; return fmtTokens`)() as (value: unknown) => string
+  assert.equal(fmtTokens(960000), '960K')
+  assert.equal(fmtTokens(1000000), '1M')
+  assert.equal(fmtTokens(128000), '128K')
+  assert.equal(fmtTokens(1500000), '1.5M')
+  assert.equal(fmtTokens(2000000), '2M')
+  assert.equal(fmtTokens(2048), '2K')
+  assert.equal(fmtTokens(512), '512')
+  assert.equal(fmtTokens(undefined), '-')
+  // 接入 tab 模型表格用格式化后的值（原始 token 数放在 title 提示里）。
+  assert.ok(functionBody(html, 'viewSetup').includes('fmtTokens(m.contextWindow)'))
+  const { formatContextWindow } = await import('../src/token-format.ts')
+  assert.equal(formatContextWindow(960000), '960K')
+  assert.equal(formatContextWindow(1000000), '1M')
+  assert.equal(formatContextWindow(1500000), '1.5M')
+})

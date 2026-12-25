@@ -38,6 +38,7 @@ import { startGateway } from './gateway.ts'
 import type { StackLogger } from './stack.ts'
 import { oauthStart, oauthPoll } from './oauth.ts'
 import type { WorkBuddyRegion } from './upstream.ts'
+import { formatContextWindow } from './token-format.ts'
 
 const VERSION = WORKBUDDY_CONNECT_VERSION
 
@@ -323,7 +324,7 @@ async function cmdModels(config: QoderWorkBuddyConfig, flags: Map<string, string
         region === 'global' ? `global/${model.id}` : model.id,
         model.name,
         model.creditMultiplier === undefined ? '-' : `x${model.creditMultiplier}`,
-        `${Math.round(model.contextWindow / 1000)}K`,
+        formatContextWindow(model.contextWindow),
         model.supportsImages ? 'yes' : 'no',
         model.supportsToolCall ? 'yes' : 'no',
       ])
