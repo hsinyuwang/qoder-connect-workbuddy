@@ -1,0 +1,295 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import vm from 'node:vm'
+import { isolateEnv } from './helpers.ts'
+const cleanupIsolation = await isolateEnv()
+test.after(() => cleanupIsolation())
+import { loadConfig, saveConfig } from '../src/config.ts'
+import { createStacks } from '../src/ops.ts'
+import { OpError } from '../src/ops.ts'
+import {
+  PANEL_MIME,
+  PANEL_RESOURCE_URI,
+  applyPanelSet,
+  buildSnapshot,
+  configRevision,
+  maskApiKey,
+  runPanelAction,
+  type PanelContext,
+} from '../src/panel.ts'
+import { FakeClient, FakeStore, catalogOf, fakeChoice, fakeCredential, makeConfig, withTempHome } from './helpers.ts'
+
+const logger = { warn: () => undefined, error: () => undefined }
+
+async function panelFixture(options?: { accounts?: string[]; credits?: number }) {
+  const home = await withTempHome()
+  const config = makeConfig()
+  config.gateway.apiKey = 'wbw-secret-local-key-0123456789abcdef'
+  await saveConfig(config)
+  const ids = options?.accounts ?? ['acc1', 'acc2']
+  const entries = ids.map((id, index) => ({ choice: fakeChoice(id, { selected: index === 0 }), credential: fakeCredential(id) }))
+  const store = new FakeStore(entries)
+  const client = new FakeClient({ ...options?.credits === undefined ? {} : { credits: options.credits }, credits: options?.credits ?? 1234.5 })
+  const stacks = createStacks(config, logger, {
+    cn: { store: store as never, client: client as never, catalog: catalogOf('cn'), failoverGapMs: 5 },
+    global: { store: new FakeStore([]) as never, client: new FakeClient() as never, catalog: catalogOf('global'), failoverGapMs: 5 },
+  })
+  const ctx: PanelContext = { config, stacks, logger }
+  return { home, config, stacks, store, client, ctx }
+}
+
+test('maskApiKey never reveals the middle of the key', () => {
+  const key = 'wbw-secret-local-key-0123456789abcdef'
+  const masked = maskApiKey(key)
+  assert.equal(masked, 'wbw-s…cdef')
+  assert.equal(masked.includes('secret'), false)
+  assert.equal(maskApiKey(''), '(not generated yet)')
+})
+
+test('buildSnapshot returns config/accounts/credits/models/stats with no secrets', async () => {
+  const fx = await panelFixture()
+  try {
+    const snap = await buildSnapshot(fx.ctx)
+    const text = JSON.stringify(snap)
+    assert.equal(text.includes(fx.config.gateway.apiKey), false)
+    assert.equal(text.includes('access-acc1'), false)
+    assert.equal(text.includes('refresh-acc1'), false)
+    assert.equal((snap['gateway'] as { apiKeyMasked: string }).apiKeyMasked, 'wbw-s…cdef')
+    assert.equal((snap['gateway'] as { baseUrl: string }).baseUrl, 'http://127.0.0.1:17890/v1')
+    assert.equal(snap['revision'], configRevision(fx.config))
+    const cn = (snap['regions'] as Record<string, Record<string, unknown>>)['cn']!
+    const accounts = cn['accounts'] as Array<Record<string, unknown>>
+    assert.equal(accounts.length, 2)
+    assert.equal(accounts[0]!['name'], '账号acc1')
+    assert.equal(accounts[0]!['selected'], true)
+    assert.equal((accounts[0]!['credits'] as { total: number }).total, 1234.5)
+    const models = cn['models'] as Array<Record<string, unknown>>
+    assert.deepEqual(models.map(model => model['id']), ['fast-model', 'deepseek-v4.1-flash', 'free-model'])
+    assert.equal(models[0]!['enabled'], true)
+    assert.equal(models[0]!['imageEnabled'], true)
+    assert.equal(models[0]!['gatewayId'], 'fast-model')
+    assert.equal(cn['selectedName'], '账号acc1')
+    assert.equal(cn['catalog'] && (cn['catalog'] as { live: boolean }).live, true)
+  } finally {
+    fx.home.restore()
+    await fx.home.cleanup()
+  }
+})
+
+test('applyPanelSet validates, persists, hot-applies and guards revisions', async () => {
+  const fx = await panelFixture()
+  try {
+    const snap0 = await buildSnapshot(fx.ctx)
+    const revision = snap0['revision'] as string
+    const result = await applyPanelSet(fx.ctx, {
+      'pool.enabled': true,
+      'pool.creditFloor': 5,
+      'pool.mode': 'manual',
+      'pool.order': ['acc2', 'acc1'],
+      'pool.selected': ['acc2'],
+      'regions.cn.enabledModelIds': ['fast-model'],
+      'regions.cn.imageModelIds': ['fast-model'],
+      'regions.cn.contextBudgets': { 'fast-model': 200000 },
+      'accounts.autoCheckin': true,
+      'request.keepPromptLast': true,
+      'gateway.autoStart': false,
+    }, revision)
+    assert.equal(result.changed.length, 11)
+    assert.deepEqual(result.needsRestart, ['request.keepPromptLast'])
+
+    // In-memory config + stacks hot-applied:
+    assert.equal(fx.config.pool.creditFloor, 5)
+    assert.deepEqual(fx.stacks.cn.models().map(model => model.id), ['fast-model'])
+    assert.equal(fx.stacks.cn.imageInputAllowed('fast-model'), true)
+    assert.equal(fx.stacks.cn.imageInputAllowed('deepseek-v4.1-flash'), false)
+    assert.equal(fx.stacks.cn.imageInputAllowed('free-model'), false)
+
+    // Persisted to disk and reloadable:
+    const onDisk = await loadConfig({ ensureApiKey: false })
+    assert.equal(onDisk.pool.enabled, true)
+    assert.equal(onDisk.pool.creditFloor, 5)
+    assert.equal(onDisk.pool.mode, 'manual')
+    assert.deepEqual(onDisk.pool.selected, ['acc2'])
+    assert.equal(onDisk.accounts.autoCheckin, true)
+    assert.equal(onDisk.request.keepPromptLast, true)
+    assert.equal(onDisk.gateway.autoStart, false)
+    assert.deepEqual(onDisk.regions.cn.enabledModelIds, ['fast-model'])
+    assert.deepEqual(onDisk.regions.cn.imageModelIds, ['fast-model'])
+    assert.deepEqual(onDisk.regions.cn.contextBudgets, { 'fast-model': 200000 })
+    assert.equal(onDisk.gateway.apiKey, fx.config.gateway.apiKey)
+
+    // New snapshot carries a new revision; stale revision is rejected.
+    const snap1 = result.snapshot
+    assert.notEqual(snap1['revision'], revision)
+    await assert.rejects(
+      () => applyPanelSet(fx.ctx, { 'accounts.autoCheckin': false }, revision),
+      (error: unknown) => error instanceof OpError && error.code === 'revision_conflict' && error.status === 409,
+    )
+
+    // Clearing optional fields with null.
+    const cleared = await applyPanelSet(fx.ctx, {
+      'regions.cn.enabledModelIds': null,
+      'regions.cn.imageModelIds': null,
+      'regions.cn.contextBudgets': null,
+      'pool.order': null,
+      'pool.selected': null,
+    }, snap1['revision'] as string)
+    assert.deepEqual(fx.stacks.cn.models().map(model => model.id), ['fast-model', 'deepseek-v4.1-flash', 'free-model'])
+    assert.equal(fx.stacks.cn.imageInputAllowed('free-model'), true)
+    assert.equal(fx.config.pool.order, undefined)
+    assert.equal(fx.config.pool.selected, undefined)
+    assert.equal(cleared.needsRestart.length, 0)
+
+    // Rejections:
+    const current = (await buildSnapshot(fx.ctx))['revision'] as string
+    await assert.rejects(() => applyPanelSet(fx.ctx, { 'gateway.port': 9999 }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
+    await assert.rejects(() => applyPanelSet(fx.ctx, { 'pool.creditFloor': -1 }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
+    await assert.rejects(() => applyPanelSet(fx.ctx, { 'pool.mode': 'random' }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
+    await assert.rejects(() => applyPanelSet(fx.ctx, { 'request.channelPerturbation': 'maybe' }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
+    await assert.rejects(() => applyPanelSet(fx.ctx, { 'regions.mars.enabled': true }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
+    await assert.rejects(() => applyPanelSet(fx.ctx, 'not-an-object', current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
+    // A rejected call must not have written anything.
+    assert.equal((await loadConfig({ ensureApiKey: false })).pool.creditFloor, 5)
+  } finally {
+    fx.home.restore()
+    await fx.home.cleanup()
+  }
+})
+
+test('runPanelAction: probe, checkin, redeem, activate, refresh-catalog, rescan, remove-account', async () => {
+  const fx = await panelFixture()
+  try {
+    const probe = await runPanelAction(fx.ctx, 'probe', { region: 'cn', accountIds: ['acc1'] })
+    assert.equal(probe.ok, true)
+    assert.equal(probe.entries?.length, 1)
+    const probeEntry = probe.entries?.[0] as Record<string, unknown>
+    assert.equal(probeEntry['ok'], true)
+    assert.equal(probeEntry['credits'], 1234.5)
+    const probeCn = (probe.snapshot?.['regions'] as Record<string, Record<string, unknown>>)['cn']!
+    const probeAccount = (probeCn['accounts'] as Array<Record<string, unknown>>).find(account => account['id'] === 'acc1')!
+    assert.equal((probeAccount['probe'] as Record<string, unknown>)['status'], 'not-checked-in')
+    assert.ok(probe.snapshot !== undefined)
+
+    const checkin = await runPanelAction(fx.ctx, 'checkin', { region: 'cn', accountIds: ['acc1'] })
+    assert.equal(checkin.ok, true)
+    assert.equal((checkin.entries?.[0] as Record<string, unknown>)['status'], 'claimed')
+    assert.equal((checkin.entries?.[0] as Record<string, unknown>)['credit'], 10)
+
+    const redeem = await runPanelAction(fx.ctx, 'redeem-growth', { region: 'cn', accountIds: ['acc1'] })
+    assert.equal(redeem.ok, true)
+    assert.equal((redeem.entries?.[0] as Record<string, unknown>)['status'], 'none-available')
+
+    const activate = await runPanelAction(fx.ctx, 'activate-today', { region: 'cn', accountIds: ['acc1'] })
+    assert.equal(activate.ok, true)
+    assert.equal((activate.entries?.[0] as Record<string, unknown>)['status'], 'already-active')
+
+    const catalog = await runPanelAction(fx.ctx, 'refresh-catalog', { region: 'cn' })
+    assert.equal(catalog.ok, true)
+    assert.equal((catalog.snapshot?.['regions'] as Record<string, Record<string, unknown>>)['cn']!['catalog'] !== undefined, true)
+
+    const rescan = await runPanelAction(fx.ctx, 'rescan-accounts', { region: 'cn' })
+    assert.equal(rescan.ok, true)
+
+    const clear = await runPanelAction(fx.ctx, 'clear-cooldowns', { region: 'cn' })
+    assert.equal(clear.ok, true)
+    assert.equal(((clear.snapshot?.['regions'] as Record<string, Record<string, unknown>>)['cn']!['probes'] as unknown[]).length, 0)
+
+    const removed = await runPanelAction(fx.ctx, 'remove-account', { region: 'cn', accountId: 'acc2' })
+    assert.equal(removed.ok, true)
+    assert.equal(((removed.snapshot?.['regions'] as Record<string, Record<string, unknown>>)['cn']!['accounts'] as unknown[]).length, 1)
+
+    await assert.rejects(() => runPanelAction(fx.ctx, 'remove-account', { region: 'cn', accountId: 'missing' }), (error: unknown) => error instanceof OpError && error.code === 'account_not_found')
+    await assert.rejects(() => runPanelAction(fx.ctx, 'no-such-action', {}), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
+    await assert.rejects(() => runPanelAction(fx.ctx, 'login-poll', { region: 'cn' }), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
+  } finally {
+    fx.home.restore()
+    await fx.home.cleanup()
+  }
+})
+
+test('panel template exists, is self-contained HTML and carries the expected sections', async () => {
+  const html = await readFile(fileURLToPath(new URL('../templates/panel.html', import.meta.url)), 'utf8')
+  assert.ok(html.includes('<!doctype html>'))
+  assert.equal(html.includes('http://'), false) // no remote assets/CDN
+  for (const marker of [
+    'ui/initialize', 'ui/notifications/initialized', 'ui/notifications/tool-result',
+    'workbuddy_panel_refresh', 'workbuddy_panel_set', 'workbuddy_panel_action',
+    '账号池', '每天自动签到', '本池包含的账号', '签到勾选的账号', '兑换勾选的账号',
+    '点亮勾选的账号', '测试勾选的账号', '重新检测账号', '能力', '诊断', '统计', '接入',
+    // Toggle switches are <button> elements: they must be handled on click, not change.
+    "closest('[data-toggle]')", "closest('[data-toggle-cap]')",
+    // 接入 tab: reveal / copy the local gateway key and pick Model IDs in-page.
+    'workbuddy_panel_key', '显示 API Key', 'copy-api-key', 'copy-picked-ids', 'data-setup-model',
+  ]) {
+    assert.ok(html.includes(marker), `panel.html should contain: ${marker}`)
+  }
+  assert.ok(Buffer.byteLength(html, 'utf8') < 20_000_000)
+  assert.equal(PANEL_MIME, 'text/html;profile=mcp-app')
+  assert.equal(PANEL_RESOURCE_URI, 'ui://workbuddy/panel.html')
+})
+
+/** Extract one top-level JS function body from panel.html. */
+function functionBody(html: string, name: string): string {
+  const start = html.indexOf(`function ${name}(`)
+  assert.ok(start >= 0, `function ${name} not found`)
+  const next = html.indexOf('\nfunction ', start + 1)
+  const end = next === -1 ? undefined : next
+  return html.slice(start, end)
+}
+
+test('panel tabs do not duplicate the same settings (each control has one home)', async () => {
+  const html = await readFile(fileURLToPath(new URL('../templates/panel.html', import.meta.url)), 'utf8')
+  const accounts = functionBody(html, 'viewAccounts')
+  const capabilities = functionBody(html, 'viewCapabilities')
+  const diagnostics = functionBody(html, 'viewDiagnostics')
+  const ensureCapDraft = functionBody(html, 'ensureCapDraft')
+  const buildCapPatch = functionBody(html, 'buildCapPatch')
+
+  // 账号池开关 / 排序模式 / 4 个自动任务开关 belong to the 账号 tab only.
+  for (const key of ['pool.enabled', 'pool.mode', 'accounts.autoCheckin', 'accounts.autoRedeemGrowth', 'accounts.autoActivateToday', 'accounts.earlyRefresh']) {
+    assert.ok(accounts.includes(key), `账号 tab should own ${key}`)
+    assert.equal(capabilities.includes(key), false, `能力 tab must not duplicate ${key}`)
+    assert.equal(ensureCapDraft.includes(key), false, `能力 draft must not carry ${key}`)
+    assert.equal(buildCapPatch.includes(key), false, `能力 patch must not carry ${key}`)
+  }
+  // 能力 tab still owns its own fields.
+  for (const key of ['gateway.autoStart', 'defaultRegion', 'regions.cn.enabled', 'regions.global.enabled', 'pool.creditFloor', 'request.keepPromptLast', 'request.channelPerturbation', 'request.wireProfile', 'request.usageIdentity', 'request.sessionTitleModel']) {
+    assert.ok(capabilities.includes(key), `能力 tab should own ${key}`)
+  }
+  // Base URL / API Key / JSON copy live in the 接入 tab only.
+  assert.equal(capabilities.includes('Base URL</dt>'), false)
+  assert.equal(capabilities.includes('API Key</dt>'), false)
+  assert.equal(capabilities.includes('copy-setup'), false)
+  // The tab bar is 账号 / 能力 / 诊断 / 统计 / 接入; model listing lives in 接入.
+  assert.equal(html.includes('function viewModels('), false)
+  const tabsStart = html.indexOf('const TABS = [')
+  const tabs = html.slice(tabsStart, html.indexOf('\n]', tabsStart))
+  assert.equal(tabs.includes('模型'), false)
+  assert.equal(tabs.includes("'setup'"), true)
+  assert.equal(tabs.includes("'capabilities'"), true)
+  // 诊断 is read-only and no longer repeats the editable auto-task switches.
+  assert.equal(diagnostics.includes('accounts.auto'), false)
+
+  // 接入 tab model picker starts with nothing selected; the user ticks what to copy.
+  const setupSelection = functionBody(html, 'setupSelectionFor')
+  assert.ok(setupSelection.includes('new Set()'))
+  assert.equal(setupSelection.includes('visible.has'), false)
+
+  // 接入 tab 的 Model ID 列表随快照联动：登录成功后自动刷新模型目录，快照更新时清理失效勾选。
+  const setup = functionBody(html, 'viewSetup')
+  assert.ok(setup.includes('data-action="refresh-catalog"'))
+  assert.ok(functionBody(html, 'applySnapshot').includes('picked.delete(id)'))
+  assert.ok(functionBody(html, 'pollLogin').includes('refreshCatalogSilently'))
+  assert.ok(functionBody(html, 'refreshCatalogSilently').includes("action: 'refresh-catalog'"))
+})
+
+test('panel inline script parses as valid JavaScript', async () => {
+  const html = await readFile(fileURLToPath(new URL('../templates/panel.html', import.meta.url)), 'utf8')
+  const start = html.indexOf('<script>')
+  const end = html.lastIndexOf('</script>')
+  assert.ok(start > 0 && end > start)
+  const script = html.slice(start + '<script>'.length, end)
+  assert.doesNotThrow(() => new vm.Script(script, { filename: 'panel-inline.js' }))
+})

@@ -1,0 +1,108 @@
+# 更新日志
+
+## 0.2.10
+
+- 面板「统计」/「诊断」现在合并网关进程的实时统计（请求数/成功/失败/换号/已计积分/按模型、账号冷却探测记录）：
+  网关新增需本地 Key 鉴权的 `GET /stats`，面板快照在网关可达时自动合并（网关未运行时回退本地快照）。
+- 「测试」结果现在记录今日签到状态（`checked-in` / `not-checked-in`），「账号」tab 的「今日 x/y 个账号已签」按最近测试/探测结果显示。
+- CLI / MCP 的 `checkin`、`benefits` 改用可续期凭据（`credentialForUse`），快到期/过期凭据会先续期再调用。
+- 自动点亮「今日活跃」仅在 `hy4.1-flash` 为免费（倍率 0）时选用，否则选其它免费模型或跳过，避免误扣积分。
+- 「接入」tab 模型清单上方显示目录状态（实时/静态快照、刷新时间、最近错误）；模型目录刷新失败时不再误报“已刷新”。
+- 测试新增 `/stats` 鉴权与计数、探测签到状态、面板内联脚本语法校验等断言（共 39 个）。
+
+## 0.2.9
+
+- 设置面板分区顺序调整为：账号 / 接入 / 能力 / 诊断 / 统计（「接入」移到第二项）。
+
+## 0.2.7
+
+- 登录成功后自动刷新该区域的模型目录；「接入」tab 的「选择模型并复制 Model ID」表格随最新快照联动更新。
+- 「接入」tab 模型卡片新增「↻ 刷新模型目录」按钮；快照更新时自动清理已不存在的勾选 id（其余已勾选项保留）。
+- 勾选仍默认全不选。
+
+## 0.2.6
+
+- 「接入」tab 的「选择模型并复制 Model ID」表格默认全不选（此前默认勾选当前启用的模型）；由用户按需勾选后再点「复制勾选的 Model ID」。
+
+## 0.2.5
+
+面板分区去重，每个可编辑项只有一个归属（补充自动化测试防止回退）：
+
+- 账号池与自动任务开关（`pool.enabled`、`accounts.{autoCheckin,earlyRefresh,autoRedeemGrowth,autoActivateToday}`）只保留在「账号」tab；
+  「能力」tab 移除重复的账号池开关、排序模式下拉与整块「自动任务」，只保留积分安全线（`pool.creditFloor`）并提示其余项在「账号」tab。
+- 「能力」tab 移除与「接入」tab 重复的 Base URL / API Key 展示与「复制接入参数（JSON）」按钮，改为跳转按钮。
+- 「模型」tab 移除与「接入」tab 重复的「复制 Model ID」按钮（保留逐模型能力配置与草稿）。
+- 「诊断」tab 移除只读重复的「自动任务」行；诊断/统计/接入保持只读或复制用途，不提供编辑。
+- 版本 0.2.5。
+
+## 0.2.4
+
+- 账号来源统一为插件登录（浏览器 OAuth）：设置面板「账号 → + 登录多账号」或命令行 `login [--region cn|global]`；
+  账号列表/账号池/积分概览只使用插件登录的账号。面板与命令行中的登录提示同步更新。
+
+## 0.2.3
+
+- 设置面板「接入」tab 重做，Qoder 自定义模型所需参数全部在面板内显示/复制，不再依赖命令行：
+  - 「一、接入参数」：Base URL + 复制按钮；API Key 默认打码，新增「显示 API Key / 复制 API Key / 隐藏」，
+    通过 App-only 工具 `workbuddy_panel_key` 在用户点击时读取本地网关密钥（快照与模型工具仍不含明文）。
+  - 「二、选择模型并复制 Model ID」：模型表格（勾选框、Model ID、名称·倍率、上下文窗口、视觉、思考档位），
+    支持全选/全不选、「复制勾选的 Model ID」（每行一个）与逐行「复制」。
+- 新增 App-only MCP 工具 `workbuddy_panel_key`；模板与测试同步更新（35 个测试）。
+
+## 0.2.2
+
+- 修复设置面板的开关按钮（每天自动签到 / 自动兑换成长奖励 / 自动点亮「今日活跃」/ 能力 tab 的开关）
+  点击无反应：开关是 `<button>`，此前错误地绑定在 `change` 事件上，现改为 `click` 事件（立即保存）。
+- 面板「测试」/ 自动任务 / 积分读取改用 `credentialForUse`（可续期凭据会先按需续期）；
+  测试遇到边缘 401（gateway auth rejection）时自动强制续期并重试一次，仍失败时给出中文提示。
+
+## 0.2.1
+
+- 新增 `copy-key` 命令：把本地网关 API Key 复制到系统剪贴板（只显示打码确认，不打印明文）。
+- 新增 `models --ids [--region cn|global]`：每行输出一个网关 Model ID，便于整段粘贴到 Qoder 自定义模型的
+  Model ID 栏。
+- 设置面板「模型」tab 与「接入」tab 新增「复制全部 Model ID」按钮；接入指南注明「Qoder 自定义模型由客户端
+  管理，插件无法代为注册，登录后不会自动出现在模型选择器；MCP 工具与 /workbuddy 命令无需配置即可用」。
+- README 新增「登录后会自动把模型加进 Qoder 的模型选择器吗？」FAQ。
+
+## 0.2.0
+
+新增**应用型插件（MCP Apps `2026-01-26`）设置面板**，对齐 dsh-connect-workbuddy 的页面配置：
+
+- 页面 `templates/panel.html`（单文件、内联 CSS/JS、明暗主题、响应式）：顶部切换 国内版 / 国际版，6 个分区
+  **账号 / 模型 / 能力 / 诊断 / 统计 / 接入**。
+  - 账号：账号池 5 个开关、当前使用、勾选/全选/全不选、自动/手动排序、批量签到/兑换/点亮/测试、
+    重新检测账号、清除冷却、浏览器 OAuth 登录多账号、逐账号剩余积分/到期进度条/测试/删除/设为当前。
+  - 模型：勾选启用、图片输入开关、上下文预算、积分倍率与思考档位、刷新模型目录、草稿保存/放弃。
+  - 能力：网关状态与自动启动、默认区域与区域开关、账号池策略、自动任务、请求行为（keepPromptLast、
+    channelPerturbation、wireProfile、usageIdentity、sessionTitleModel）。
+  - 诊断（只读事实表 + 冷却记录 + 配置原文，不含密钥）、统计（积分/套餐/请求计数）、接入指南。
+- MCP 新增 6 个 App-only 工具：`workbuddy_panel_global` / `workbuddy_panel_thread` /
+  `workbuddy_panel_settings` / `workbuddy_panel_refresh` / `workbuddy_panel_set` / `workbuddy_panel_action`；
+  `resources/list` / `resources/read` 提供 `ui://workbuddy/panel.html`；仅在客户端声明
+  `io.modelcontextprotocol/ui` + `text/html;profile=mcp-app` 时公布 UI 入口（CLI 自动降级为纯工具）。
+- 配置新增：`pool.mode`、`pool.selected`、`accounts.{autoCheckin,autoRedeemGrowth,autoActivateToday,earlyRefresh}`、
+  `regions.*.{enabledModelIds,imageModelIds}`；全部支持热加载（`request.*` 需重启网关）。
+- 网关：按模型图片开关拦截图片输入（`image_input_disabled`）、模型勾选过滤 `/v1/models`、账号池勾选过滤；
+  后台自动任务调度器（每日签到 / 成长奖励兑换 / 点亮今日活跃，每天每账号每种动作一次，状态写
+  `automation-state.json`）；内存请求/积分统计。
+- 测试：35 个（新增 panel 5 个、MCP UI 协议、网关图片开关与账号池勾选），并让测试环境与真实 WorkBuddy
+  凭据彻底隔离（`isolateEnv()`）。
+
+## 0.1.0
+
+首个版本：把 qoder-connect-workbuddy 作为 Qoder 原生插件发布。
+
+- 本地 OpenAI 兼容网关（`http://127.0.0.1:17890/v1`）：`/v1/models`、`/v1/chat/completions`
+  （流式 SSE 透传 + 非流式 JSON 聚合），支持工具调用、图片输入、`reasoning_effort`、
+  DSML 工具调用恢复、频道门控四档兜底、账号池冷却与自动换号、failover 提示。
+- 国内版 / 国际版双区域；模型目录读取 `/v3/config` 并给出积分倍率、上下文、能力。
+- 账号登录统一通过浏览器 OAuth 完成（`login` 命令或设置面板「+ 登录多账号」），凭据保存在插件 vault 并自动续期；国内版 / 国际版均可登录多个账号，账号池、积分概览与模型目录基于这些账号。
+- MCP 服务器（stdio）：`workbuddy_list_models` / `workbuddy_ask` / `workbuddy_credits` /
+  `workbuddy_accounts` / `workbuddy_use_account` / `workbuddy_web_search` /
+  `workbuddy_generate_image` / `workbuddy_generate_video` / `workbuddy_checkin` / `workbuddy_benefits`。
+- 斜杠命令：`/workbuddy`、`/workbuddy-credits`、`/workbuddy-models`；技能 `workbuddy`。
+- SessionStart Hook 自动确保网关在运行；CLI `serve/start/stop/status/setup/models/credits/accounts/
+  use-account/login/logout/ask/search/checkin/benefits/doctor`。
+- 构建：Node 内置 `stripTypeScriptTypes`（零依赖）；测试：`node:test`（26 个用例，假上游不触网）；
+  隐私扫描 `scripts/check-pii.mjs`。

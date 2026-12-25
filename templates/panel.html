@@ -1,0 +1,1135 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WorkBuddy 设置</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --card-soft: #fafbfc; --border: #e4e7ec; --border-strong: #d0d5dd;
+    --text: #1d2939; --muted: #667085; --faint: #98a2b3; --accent: #1570ef; --accent-soft: #eff6ff;
+    --ok: #12b76a; --ok-soft: #ecfdf3; --warn: #f79009; --warn-soft: #fffaeb; --err: #d92d20; --err-soft: #fef3f2;
+    --switch-off: #d0d5dd; --switch-on: #101828; --bar: #1570ef; --radius: 10px;
+  }
+  html[data-theme="dark"] {
+    --bg: #101114; --card: #1a1c21; --card-soft: #20232a; --border: #2c3038; --border-strong: #3a3f4a;
+    --text: #e9ecf1; --muted: #98a2b3; --faint: #667085; --accent: #53a1ff; --accent-soft: #16233a;
+    --ok: #32d583; --ok-soft: #0f2a1d; --warn: #fdb022; --warn-soft: #2e2410; --err: #f97066; --err-soft: #2f1614;
+    --switch-off: #3a3f4a; --switch-on: #e9ecf1; --bar: #53a1ff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+  body { font: 13px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  input, select { font: inherit; color: inherit; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 14px 18px 60px; }
+  .topbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+  .brand { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .brand .logo { width: 24px; height: 24px; border-radius: 7px; background: linear-gradient(135deg, #1570ef, #7aa7ff); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; }
+  .brand .ver { font-weight: 400; color: var(--faint); font-size: 11px; }
+  .region-tabs { display: flex; gap: 4px; margin-left: 8px; }
+  .region-tabs button { border: 1px solid transparent; background: transparent; padding: 5px 12px; border-radius: 8px; color: var(--muted); font-weight: 600; }
+  .region-tabs button.on { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 25%, transparent); }
+  .spacer { flex: 1; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); font-size: 12px; color: var(--muted); background: var(--card); white-space: nowrap; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); display: inline-block; }
+  .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.err { background: var(--err); }
+  .btn { border: 1px solid var(--border-strong); background: var(--card); border-radius: 8px; padding: 5px 11px; font-size: 12.5px; white-space: nowrap; }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.primary { background: var(--switch-on); color: var(--card); border-color: transparent; font-weight: 600; }
+  .btn.primary:hover { opacity: .9; color: var(--card); }
+  .btn.danger:hover { border-color: var(--err); color: var(--err); }
+  .btn.small { padding: 3px 8px; font-size: 12px; border-radius: 7px; }
+  .btn.ghost { border-color: transparent; background: transparent; }
+  .tabs { display: flex; gap: 20px; border-bottom: 1px solid var(--border); margin: 12px 0 4px; overflow-x: auto; }
+  .tabs button { border: 0; background: transparent; padding: 9px 2px; color: var(--muted); font-weight: 600; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+  .tabs button.on { color: var(--text); border-bottom-color: var(--text); }
+  .hint { color: var(--muted); font-size: 12.5px; margin: 10px 2px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin: 12px 0; }
+  .card-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-weight: 700; font-size: 14px; margin-bottom: 8px; }
+  .card-title .sub { font-weight: 400; color: var(--muted); font-size: 12px; }
+  .toggle-row { display: flex; gap: 12px; align-items: flex-start; padding: 9px 0; }
+  .toggle-row + .toggle-row { border-top: 1px dashed var(--border); }
+  .switch { position: relative; width: 38px; height: 22px; flex: 0 0 auto; border-radius: 999px; background: var(--switch-off); border: 0; padding: 0; transition: background .15s; margin-top: 1px; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .switch.on { background: var(--switch-on); }
+  .switch.on::after { transform: translateX(16px); }
+  .toggle-label { font-weight: 600; }
+  .toggle-help { color: var(--muted); font-size: 12px; }
+  .row-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  .acc-row { display: grid; grid-template-columns: 24px minmax(160px, 1.2fr) minmax(170px, 1fr) 130px minmax(150px, auto); gap: 10px; align-items: center; padding: 11px 2px; border-top: 1px solid var(--border); }
+  .acc-row:first-of-type { border-top: 0; }
+  .acc-name { font-weight: 600; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .acc-sub { color: var(--muted); font-size: 12px; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); background: var(--card-soft); font-weight: 500; }
+  .tag.current { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+  .tag.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+  .tag.err { background: var(--err-soft); color: var(--err); border-color: transparent; }
+  .tag.accent { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+  .bar { height: 4px; border-radius: 3px; background: var(--border); overflow: hidden; margin-top: 4px; width: 100%; }
+  .bar > i { display: block; height: 100%; background: var(--bar); border-radius: 3px; }
+  .credit-num { font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; text-align: right; }
+  .acc-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+  .model-row { display: grid; grid-template-columns: 24px minmax(170px, 1.4fr) 84px 90px 110px 1fr; gap: 10px; align-items: center; padding: 8px 2px; border-top: 1px solid var(--border); }
+  .model-row:first-of-type { border-top: 0; }
+  .model-row.head { color: var(--muted); font-size: 12px; font-weight: 600; border-top: 0; padding-top: 2px; }
+  .model-name { font-weight: 600; overflow-wrap: anywhere; }
+  .model-id { color: var(--faint); font-size: 11.5px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+  .kv { display: grid; grid-template-columns: minmax(140px, 220px) 1fr; gap: 6px 14px; font-size: 12.5px; }
+  .kv dt { color: var(--muted); } .kv dd { margin: 0; overflow-wrap: anywhere; }
+  .kv dd code, code.inline { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; background: var(--card-soft); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; overflow-wrap: anywhere; }
+  .field-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px 16px; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { color: var(--muted); font-size: 12px; }
+  .field .cap { color: var(--faint); font-size: 11.5px; }
+  select, input[type="number"], input[type="text"] { border: 1px solid var(--border-strong); border-radius: 7px; background: var(--card); padding: 5px 8px; min-width: 0; }
+  input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px; }
+  .savebar { position: sticky; bottom: 0; display: flex; gap: 8px; align-items: center; justify-content: flex-end; padding: 10px 0 4px; background: linear-gradient(to top, var(--bg) 65%, transparent); }
+  .savebar .dirty { margin-right: auto; color: var(--warn); font-size: 12.5px; font-weight: 600; }
+  .table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .table th, .table td { text-align: left; padding: 6px 8px; border-top: 1px solid var(--border); vertical-align: top; }
+  .table th { border-top: 0; color: var(--muted); font-weight: 600; }
+  .muted { color: var(--muted); } .faint { color: var(--faint); } .ok { color: var(--ok); } .err { color: var(--err); } .warn { color: var(--warn); }
+  .empty { text-align: center; color: var(--muted); padding: 22px 10px; }
+  .toast { position: fixed; right: 16px; bottom: 16px; max-width: 420px; background: #101828; color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 12.5px; box-shadow: 0 8px 24px rgba(0,0,0,.25); opacity: 0; transform: translateY(8px); transition: all .2s; pointer-events: none; z-index: 50; white-space: pre-wrap; }
+  .toast.show { opacity: 1; transform: none; }
+  .toast.err { background: #b42318; }
+  .banner { border: 1px solid var(--border); background: var(--warn-soft); color: var(--warn); border-radius: 9px; padding: 9px 12px; margin: 10px 0; font-size: 12.5px; white-space: pre-wrap; }
+  .banner.err { background: var(--err-soft); color: var(--err); }
+  .login-box { border: 1px dashed var(--border-strong); border-radius: 9px; padding: 10px 12px; margin-top: 10px; background: var(--card-soft); }
+  .login-box a { color: var(--accent); overflow-wrap: anywhere; }
+  .loading { padding: 46px 12px; text-align: center; color: var(--muted); }
+  details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+  @media (max-width: 860px) {
+    .acc-row { grid-template-columns: 24px 1fr; }
+    .acc-row > *:nth-child(n+3) { grid-column: 2; }
+    .credit-num { text-align: left; }
+    .acc-actions { justify-content: flex-start; }
+    .model-row { grid-template-columns: 24px 1fr 80px; }
+    .model-row > *:nth-child(n+4) { grid-column: 2; }
+    .model-row.head { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar" id="topbar"></header>
+  <nav class="tabs" id="tabs" aria-label="设置分区"></nav>
+  <main id="view"><div class="loading">正在连接 WorkBuddy 设置…</div></main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+'use strict'
+/* ------------------------------------------------------------------ *
+ * MCP Apps bridge (Qoder host): postMessage JSON-RPC 2.0 over parent.
+ * ------------------------------------------------------------------ */
+const App = {
+  nextId: 1, pending: new Map(), hostContext: {}, hostCapabilities: {}, ready: false, closed: false,
+  connect() {
+    window.addEventListener('message', (event) => {
+      if (event.source !== window.parent) return
+      const data = event.data
+      if (!data || typeof data !== 'object' || data.jsonrpc !== '2.0') return
+      if (data.id !== undefined && data.method !== undefined) { this.handleHostRequest(data); return }
+      if (data.id !== undefined && ('result' in data || 'error' in data)) {
+        const p = this.pending.get(data.id)
+        if (p) {
+          this.pending.delete(data.id)
+          if (data.error) p.reject(new Error(data.error.message || '请求失败'))
+          else p.resolve(data.result)
+        }
+        return
+      }
+      if (typeof data.method === 'string') this.handleNotification(data.method, data.params || {})
+    })
+    return this.request('ui/initialize', {
+      protocolVersion: '2026-01-26',
+      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.2.10' },
+      appCapabilities: {},
+    }).then((result) => {
+      this.hostContext = (result && result.hostContext) || {}
+      this.hostCapabilities = (result && (result.hostCapabilities || result.capabilities)) || {}
+      applyHostContext(this.hostContext)
+      this.ready = true
+      this.notify('ui/notifications/initialized')
+      return result
+    })
+  },
+  request(method, params) {
+    const id = this.nextId++
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { if (this.pending.delete(id)) reject(new Error('请求超时：' + method)) }, 30000)
+      this.pending.set(id, {
+        resolve: (value) => { clearTimeout(timer); resolve(value) },
+        reject: (error) => { clearTimeout(timer); reject(error) },
+      })
+      window.parent.postMessage({ jsonrpc: '2.0', id, method, params }, '*')
+    })
+  },
+  notify(method, params) {
+    window.parent.postMessage({ jsonrpc: '2.0', method, ...(params === undefined ? {} : { params }) }, '*')
+  },
+  handleHostRequest(message) {
+    if (message.method === 'ping') {
+      window.parent.postMessage({ jsonrpc: '2.0', id: message.id, result: {} }, '*'); return
+    }
+    if (message.method === 'ui/resource-teardown') {
+      cleanup()
+      window.parent.postMessage({ jsonrpc: '2.0', id: message.id, result: {} }, '*'); return
+    }
+    window.parent.postMessage({ jsonrpc: '2.0', id: message.id, error: { code: -32601, message: 'method not found' } }, '*')
+  },
+  handleNotification(method, params) {
+    if (method === 'ui/notifications/tool-result') {
+      const snap = params && params.structuredContent
+      if (snap && snap.regions) applySnapshot(snap)
+      return
+    }
+    if (method === 'ui/notifications/host-context-changed') {
+      this.hostContext = Object.assign({}, this.hostContext, params || {})
+      applyHostContext(this.hostContext)
+    }
+  },
+  async callTool(name, args) {
+    const result = await this.request('tools/call', { name, arguments: args || {} })
+    if (result && typeof result === 'object' && result.isError === true) {
+      let message = '工具调用失败'
+      try {
+        const payload = JSON.parse((result.content && result.content[0] && result.content[0].text) || '{}')
+        if (payload && payload.error) message = payload.error
+      } catch { /* keep default */ }
+      const error = new Error(message)
+      error.toolResult = result
+      throw error
+    }
+    return result
+  },
+  async openLink(url) {
+    try { const result = await this.request('ui/open-link', { url }); return !(result && result.isError) }
+    catch { try { window.open(url, '_blank', 'noopener') } catch { /* ignore */ } ; return false }
+  },
+}
+
+function applyHostContext(context) {
+  const theme = context && (context.theme === 'dark' ? 'dark' : context.theme === 'light' ? 'light' : null)
+  if (theme) document.documentElement.dataset.theme = theme
+}
+
+/* ------------------------------------------------------------------ *
+ * State + helpers
+ * ------------------------------------------------------------------ */
+const REGIONS = ['cn', 'global']
+const REGION_LABEL = { cn: '国内版', global: '国际版' }
+const TABS = [
+  ['accounts', '账号'], ['setup', '接入'], ['capabilities', '能力'], ['diagnostics', '诊断'], ['stats', '统计'],
+]
+const S = {
+  snapshot: null,
+  revealedKey: null,    // full local gateway key, only after an explicit "显示 API Key" click
+  setupPicked: {},      // region -> Set of model ids ticked in the 接入 tab
+  region: 'cn',
+  tab: 'accounts',
+  capDraft: null,       // { 'key': value, dirty }
+  login: null,          // { region, loginId, verificationUri, expiresIn, status, error }
+  loginTimer: null,
+  confirmRemove: null,
+  busy: false,
+}
+
+const esc = (value) => String(value === null || value === undefined ? '' : value)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+const fmtNum = (value) => typeof value === 'number' && Number.isFinite(value)
+  ? (Math.round(value * 100) / 100).toLocaleString('zh-CN', { maximumFractionDigits: 2 }) : '-'
+const fmtDate = (ms) => ms ? new Date(ms).toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' }) : '-'
+const fmtDateTime = (ms) => ms ? new Date(ms).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-'
+const fmtTime = (ms) => ms ? new Date(ms).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) : '-'
+const ctx = () => ({ snapshot: S.snapshot, region: S.region, r: S.snapshot.regions[S.region] })
+
+let toastTimer = null
+function toast(message, kind) {
+  const el = document.getElementById('toast')
+  el.textContent = message
+  el.className = 'toast show' + (kind === 'err' ? ' err' : '')
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => { el.className = 'toast' }, kind === 'err' ? 6000 : 3800)
+}
+
+function cleanup() {
+  S.closed = true
+  S.revealedKey = null
+  if (S.loginTimer) { clearInterval(S.loginTimer); S.loginTimer = null }
+  App.pending.clear()
+}
+
+function applySnapshot(snapshot) {
+  if (!snapshot || !snapshot.regions) return
+  S.snapshot = snapshot
+  // 接入 tab 的勾选只保留仍然存在的模型（账号/目录刷新后自动清理失效 id）。
+  for (const region of REGIONS) {
+    const picked = S.setupPicked[region]
+    if (!picked) continue
+    const ids = new Set((snapshot.regions[region].models || []).map(m => m.id))
+    for (const id of [...picked]) if (!ids.has(id)) picked.delete(id)
+  }
+  // Drop drafts that are no longer dirty after a save.
+  render()
+}
+
+/* ------------------------------------------------------------------ *
+ * Server calls
+ * ------------------------------------------------------------------ */
+async function refreshSnapshot() {
+  try {
+    const result = await App.callTool('workbuddy_panel_refresh', {})
+    if (result && result.structuredContent) applySnapshot(result.structuredContent)
+  } catch (error) { toast('刷新失败：' + error.message, 'err') }
+}
+
+async function saveConfig(patch, options) {
+  if (S.busy) return null
+  S.busy = true
+  render()
+  try {
+    const result = await App.callTool('workbuddy_panel_set', { set: patch, expectedRevision: S.snapshot.revision })
+    const data = result.structuredContent
+    if (data && data.snapshot) applySnapshot(data.snapshot)
+    const changed = (data && data.changed && data.changed.length) || 0
+    const restart = (data && data.needsRestart && data.needsRestart.length) || 0
+    if (!options || !options.quiet) {
+      toast(changed > 0 ? `已保存 ${changed} 项设置${restart > 0 ? '（重启网关后生效：' + data.needsRestart.join('、') + '）' : ''}` : '没有变化')
+    }
+    return data
+  } catch (error) {
+    toast(error.message || String(error), 'err')
+    if (String(error.message || '').includes('revision') || String(error.message || '').includes('刷新')) void refreshSnapshot()
+    return null
+  } finally {
+    S.busy = false
+    render()
+  }
+}
+
+async function runAction(action, params) {
+  if (S.busy) return null
+  S.busy = true
+  render()
+  let data = null
+  try {
+    const result = await App.callTool('workbuddy_panel_action', { action, params: params || {} })
+    data = result.structuredContent || null
+    if (data && data.snapshot) {
+      S.snapshot = data.snapshot
+    }
+    if (data && data.ok === false && data.error) toast(data.error, 'err')
+    else if (action !== 'login-start' && action !== 'login-poll' && action !== 'probe' && data) {
+      const entries = data.entries || []
+      if (entries.length > 0) {
+        const failed = entries.filter(e => e.ok === false).length
+        toast(failed === 0 ? `完成：${entries.length} 个账号` : `完成 ${entries.length - failed} 个，失败 ${failed} 个`, failed === 0 ? '' : 'err')
+      }
+    }
+  } catch (error) {
+    toast(error.message || String(error), 'err')
+  } finally {
+    S.busy = false
+    render()
+  }
+  return data
+}
+
+function updateLastResult(entries, kind) {
+  if (!Array.isArray(entries) || entries.length === 0) return
+  const lines = entries.map(entry => {
+    const name = entry.accountName || String(entry.accountId || '').slice(0, 8)
+    return `[${entry.region || ''}] ${name}: ${entry.ok === false ? '失败' : '成功'} · ${entry.status || ''}${entry.detail ? ' · ' + entry.detail : ''}${typeof entry.credit === 'number' ? ' · +' + entry.credit + ' 积分' : ''}`
+  })
+  toast((kind ? kind + '\n' : '') + lines.join('\n'), entries.some(entry => entry.ok === false) ? 'err' : '')
+}
+
+/* ------------------------------------------------------------------ *
+ * Drafts (能力 tab) — the only tab that holds unsaved edits
+ * ------------------------------------------------------------------ */
+function ensureCapDraft() {
+  if (S.capDraft && S.capDraft.dirty) return S.capDraft
+  const snap = S.snapshot
+  const c = snap.config
+  const draft = {
+    dirty: false,
+    values: {
+      'defaultRegion': c.defaultRegion,
+      'gateway.autoStart': snap.gateway.autoStart,
+      'regions.cn.enabled': c.regions.cn.enabled !== false,
+      'regions.global.enabled': c.regions.global.enabled !== false,
+      'pool.creditFloor': c.pool.creditFloor,
+      'request.keepPromptLast': c.request.keepPromptLast,
+      'request.channelPerturbation': c.request.channelPerturbation,
+      'request.usageIdentity': c.request.usageIdentity,
+      'request.wireProfile': c.request.wireProfile || '',
+      'request.sessionTitleModel': c.request.sessionTitleModel,
+    },
+  }
+  S.capDraft = draft
+  return draft
+}
+
+/* ------------------------------------------------------------------ *
+ * Top-level render
+ * ------------------------------------------------------------------ */
+function renderTopbar() {
+  const snap = S.snapshot
+  const gw = snap.gateway
+  const el = document.getElementById('topbar')
+  el.innerHTML =
+    '<div class="brand"><span class="logo">WB</span>WorkBuddy <span class="ver">Qoder Connect v' + esc(snap.plugin.version) + '</span></div>' +
+    '<div class="region-tabs" role="tablist" aria-label="区域">' +
+      REGIONS.map(region => {
+        const r = snap.regions[region]
+        const count = r.accounts.length
+        const disabled = r.enabled === false
+        return '<button data-region="' + region + '" class="' + (S.region === region ? 'on' : '') + '" role="tab" aria-selected="' + (S.region === region) + '">' +
+          REGION_LABEL[region] + (disabled ? '（已停用）' : '') + ' <span class="faint">' + count + ' 账号</span></button>'
+      }).join('') +
+    '</div>' +
+    '<div class="spacer"></div>' +
+    '<span class="pill" title="本地 OpenAI 兼容网关"><span class="dot ' + (gw.running ? 'ok' : 'warn') + '"></span>网关 ' + (gw.running ? '运行中' : '未运行') + ' · ' + esc(gw.baseUrl) + '</span>' +
+    '<button class="btn" id="btn-refresh" ' + (S.busy ? 'disabled' : '') + '>↻ 刷新</button>'
+}
+
+function renderTabs() {
+  const el = document.getElementById('tabs')
+  el.innerHTML = TABS.map(([key, label]) =>
+    '<button data-tab="' + key + '" class="' + (S.tab === key ? 'on' : '') + '" role="tab" aria-selected="' + (S.tab === key) + '">' + label + '</button>'
+  ).join('')
+}
+
+function render() {
+  if (!S.snapshot) return
+  renderTopbar()
+  renderTabs()
+  const view = document.getElementById('view')
+  let html = ''
+  if (S.tab === 'accounts') html = viewAccounts()
+  else if (S.tab === 'capabilities') html = viewCapabilities()
+  else if (S.tab === 'diagnostics') html = viewDiagnostics()
+  else if (S.tab === 'stats') html = viewStats()
+  else html = viewSetup()
+  view.innerHTML = html
+}
+
+/* ------------------------------------------------------------------ *
+ * 账号 tab
+ * ------------------------------------------------------------------ */
+function selectedAccountIds(r, accounts) {
+  const selected = (S.snapshot.config.pool && S.snapshot.config.pool.selected) || null
+  if (selected === null || selected.length === 0) return accounts.map(a => a.id)
+  if (selected.includes('__none__')) return []
+  return accounts.filter(a => selected.includes(a.id)).map(a => a.id)
+}
+
+function probeLine(account) {
+  const probe = account.probe
+  if (!probe) return '<span class="faint">未测试</span>'
+  const label = probe.outcome === 'ok' ? '可用' : probe.outcome === 'rate-limited' ? '被限流' : probe.outcome === 'out-of-credit' ? '积分用尽'
+    : probe.outcome === 'model-busy' ? '模型忙碌' : probe.outcome === 'credential-rejected' ? '登录失效' : String(probe.outcome)
+  const cls = probe.outcome === 'ok' ? 'ok' : 'warn'
+  const msg = probe.message ? ' · ' + esc(String(probe.message).slice(0, 60)) : ''
+  return '<span class="' + cls + '">✓ ' + label + '</span> · 测试于 ' + fmtDateTime(probe.atMs) + msg
+}
+
+function viewAccounts() {
+  const snap = S.snapshot
+  const region = S.region
+  const r = snap.regions[region]
+  const cfg = snap.config
+  const flags = cfg.accounts
+  const accounts = r.accounts || []
+  const selection = new Set(selectedAccountIds(r, accounts))
+  const checkedCount = accounts.filter(a => selection.has(a.id)).length
+  const todayChecked = accounts.filter(a => a.probe && a.probe.status === 'checked-in').length
+  const stats = r.stats || { requests: 0, credits: 0 }
+
+  let html = ''
+  html += '<div class="hint">每个区域是独立账号池（' + REGION_LABEL[region] + ' / ' + (region === 'cn' ? 'copilot.tencent.com' : 'workbuddy.ai') + '），各有自己的账号、积分与模型；两边同时生效、互不影响。</div>'
+  html += '<div class="hint">本区已计价 ' + fmtNum(stats.requests) + ' 次请求，共 ' + fmtNum(stats.credits) + ' 积分（网关进程内存统计，重启清零）。</div>'
+
+  if (r.accountsError) html += '<div class="banner err">读取账号失败：' + esc(r.accountsError) + '</div>'
+
+  // 账号池 card
+  html += '<section class="card"><div class="card-title">账号池 <span class="sub">免费模型并非无限量：上游按单次请求体积与负载限流。</span><span class="spacer"></span>' +
+    '<span class="pill">当前使用：' + esc(r.selectedName || (r.accountId ? String(r.accountId).slice(0, 8) + '…' : '自动选择')) + '</span></div>'
+  html += toggleRow('pool.enabled', flags.poolEnabledDisplay = cfg.pool.enabled, '启用账号池',
+    '开启：由账号池为每次请求挑号；只有可换号的失败才换下一个——请求本身不合法、模型繁忙、平台排队、渠道校验这四类不换（换号只会为同一个拒绝白烧一次配额）。关闭：你选的账号服务每一次请求，失败如实报错。')
+  html += toggleRow('accounts.autoCheckin', flags.autoCheckin, '每天自动签到',
+    '开启：插件在后台为勾选进池的账号领取每日签到，一天一次。它先读状态、已签到的不重复领取，所以重启也不会多领。关闭：不点按钮就什么都不会发生。漏一天会断连签。')
+  html += toggleRow('accounts.earlyRefresh', flags.earlyRefresh, '自动刷新即将过期的登录',
+    '作用于插件登录的账号。开启：可续期登录距到期不足 5 天，或不足自身寿命四分之一（取更早者）时，使用该账号会提前刷新；后台轮次只检查可续期的池成员。关闭：不提前刷新，到期或遇到鉴权失败时才续期。')
+  html += toggleRow('accounts.autoRedeemGrowth', flags.autoRedeemGrowth, '自动兑换成长奖励',
+    '开启：插件每天为池内每个账号兑换上游标记为可领的连签档位，已领的档位跳过，因此重复运行不会重复写。国内版与国际版均可用。')
+  html += toggleRow('accounts.autoActivateToday', flags.autoActivateToday, '自动点亮「今日活跃」',
+    '开启：插件每天通过控制台会话为池内每个账号发一条简短对话，点亮「今日活跃」。这会消耗少量积分；今日已活跃的账号不会发。国内版与国际版均可用。')
+  html += '<div class="hint">今日：' + (accounts.length === 0 ? '暂无账号' : todayChecked + ' / ' + accounts.length + ' 个账号已签（以最近一次测试/签到结果为准）') + '</div>'
+  html += '</section>'
+
+  // 账号列表 card
+  html += '<section class="card"><div class="card-title">本池包含的账号 <span class="sub">只有勾选的账号参与轮换、签到与测试。</span><span class="spacer"></span>' +
+    '<span class="muted">已选 ' + checkedCount + ' / ' + accounts.length + '</span>' +
+    '<button class="btn small" data-action="select-all-accounts">全选</button>' +
+    '<button class="btn small" data-action="select-none-accounts">全不选</button>' +
+    '<button class="btn small' + ((cfg.pool.mode || 'auto') === 'auto' ? ' primary' : '') + '" data-action="sort-auto">自动排序</button>' +
+    '<button class="btn small' + ((cfg.pool.mode || 'auto') === 'manual' ? ' primary' : '') + '" data-action="sort-manual">手动排序</button></div>'
+
+  html += '<div class="row-tools">' +
+    '<button class="btn primary" data-action="batch-checkin" ' + (checkedCount === 0 || S.busy ? 'disabled' : '') + '>签到勾选的账号</button>' +
+    '<button class="btn" data-action="batch-redeem" ' + (checkedCount === 0 || S.busy ? 'disabled' : '') + '>兑换勾选的账号</button>' +
+    '<button class="btn" data-action="batch-activate" ' + (checkedCount === 0 || S.busy ? 'disabled' : '') + '>点亮勾选的账号</button>' +
+    '<button class="btn" data-action="batch-probe" ' + (checkedCount === 0 || S.busy ? 'disabled' : '') + '>测试勾选的账号</button>' +
+    '<span class="spacer"></span>' +
+    '<button class="btn" data-action="login-start" ' + (S.busy || S.login ? 'disabled' : '') + '>+ 登录多账号（浏览器 OAuth）</button>' +
+    '<button class="btn" data-action="rescan-accounts" ' + (S.busy ? 'disabled' : '') + '>重新检测账号</button>' +
+    '<button class="btn" data-action="clear-cooldowns" ' + (S.busy ? 'disabled' : '') + '>清除冷却</button>' +
+    '</div>'
+
+  if (S.login) html += renderLoginBox()
+
+  if (accounts.length === 0) {
+    html += '<div class="empty">本区还没有已登录的账号。<br>请点击上方 <b>+ 登录多账号</b>，用浏览器 OAuth 登录 WorkBuddy 账号（可重复登录多个）。</div>'
+  } else {
+    html += accounts.map(account => renderAccountRow(account, r, selection)).join('')
+  }
+  html += '</section>'
+  return html
+}
+
+function toggleRow(key, checked, label, help) {
+  return '<div class="toggle-row"><button class="switch' + (checked ? ' on' : '') + '" role="switch" aria-checked="' + (checked ? 'true' : 'false') + '" aria-label="' + esc(label) + '" data-toggle="' + esc(key) + '" ' + (S.busy ? 'disabled' : '') + '></button>' +
+    '<div><div class="toggle-label">' + esc(label) + '</div><div class="toggle-help">' + esc(help) + '</div></div></div>'
+}
+
+function renderAccountRow(account, r, selection) {
+  const now = S.snapshot.nowMs || Date.now()
+  const credits = account.credits
+  const checked = selection.has(account.id)
+  const isCurrent = r.selectedId === account.id
+  const probeOk = !account.probe || account.probe.outcome === 'ok'
+  const remainingDays = account.expiresInDays
+  let ratio = 0.6
+  if (account.issuedAtMs && account.expiresAtMs > account.issuedAtMs) {
+    ratio = Math.max(0, Math.min(1, (account.expiresAtMs - now) / (account.expiresAtMs - account.issuedAtMs)))
+  } else {
+    ratio = Math.max(0, Math.min(1, remainingDays / 28))
+  }
+  const confirming = S.confirmRemove && S.confirmRemove.region === S.region && S.confirmRemove.accountId === account.id
+  const enterprise = account.enterprise ? '<span class="tag">企业</span>' : ''
+  const ownerTag = '<span class="tag">' + esc(account.ownerLabel || account.owner || account.source) + '</span>'
+  return '<div class="acc-row" data-account="' + esc(account.id) + '">' +
+    '<input type="checkbox" aria-label="选择账号 ' + esc(account.name || account.shortId) + '" data-check-account="' + esc(account.id) + '" ' + (checked ? 'checked ' : '') + (S.busy ? 'disabled' : '') + '>' +
+    '<div><div class="acc-name"><span class="dot ' + (probeOk ? 'ok' : 'warn') + '"></span>' + esc(account.name || account.shortId) +
+      (isCurrent ? ' <span class="tag current">当前使用</span>' : '') + enterprise + ownerTag + '</div>' +
+      '<div class="acc-sub">' + probeLine(account) + '</div>' +
+      '<div class="acc-sub">ID ' + esc(account.shortId) + '… · ' + esc(account.domain) + '</div></div>' +
+    '<div><div class="acc-sub">还剩 ' + remainingDays + ' 天 ' + fmtDate(account.expiresAtMs) + '</div>' +
+      '<div class="bar"><i style="width:' + Math.round(ratio * 100) + '%"></i></div>' +
+      '<div class="acc-sub">' + (account.renewalAtMs ? '续期于 ' + fmtDate(account.renewalAtMs) : '续期日期未知') + '</div></div>' +
+    '<div><div class="credit-num">' + (credits ? fmtNum(credits.total) : '-') + '</div>' +
+      '<div class="acc-sub" style="text-align:right">' + (credits ? (credits.expiringSoon > 0 ? '3天内到期 ' + fmtNum(credits.expiringSoon) : '积分') : '积分不可读') + '</div></div>' +
+    '<div class="acc-actions">' +
+      (isCurrent
+        ? '<button class="btn small" data-action="unset-current" data-account-id="' + esc(account.id) + '" ' + (S.busy ? 'disabled' : '') + '>取消当前</button>'
+        : '<button class="btn small" data-action="set-current" data-account-id="' + esc(account.id) + '" ' + (S.busy ? 'disabled' : '') + '>设为当前</button>') +
+      '<button class="btn small" data-action="probe-one" data-account-id="' + esc(account.id) + '" ' + (S.busy ? 'disabled' : '') + '>测试</button>' +
+      (confirming
+        ? '<button class="btn small danger" data-action="remove-account-confirm" data-account-id="' + esc(account.id) + '">确认删除</button><button class="btn small" data-action="remove-account-cancel">取消</button>'
+        : '<button class="btn small danger" data-action="remove-account-ask" data-account-id="' + esc(account.id) + '" ' + (S.busy ? 'disabled' : '') + '>删除</button>') +
+    '</div></div>'
+}
+
+function renderLoginBox() {
+  const login = S.login
+  if (!login) return ''
+  let body = ''
+  if (login.status === 'waiting') {
+    body = '<div><b>浏览器 OAuth 登录（' + REGION_LABEL[login.region] + '）</b>：请在新标签页完成登录/确认，页面会自动检测结果。</div>' +
+      '<div style="margin:6px 0"><button class="btn small primary" data-action="login-open">在浏览器打开授权页</button> <span class="faint">或复制此地址：</span></div>' +
+      '<a href="' + esc(login.verificationUri) + '" target="_blank" rel="noreferrer">' + esc(login.verificationUri) + '</a>' +
+      '<div class="acc-sub" style="margin-top:6px">等待确认中…（最多 ' + Math.round((login.expiresIn || 600) / 60) + ' 分钟）</div>'
+  } else if (login.status === 'done') {
+    body = '<div class="ok">✓ 登录成功：' + esc(login.name || '') + '</div>'
+  } else {
+    body = '<div class="err">登录失败：' + esc(login.error || '未知错误') + '</div>'
+  }
+  return '<div class="login-box">' + body + ' <button class="btn small" data-action="login-cancel">' + (login.status === 'waiting' ? '取消' : '关闭') + '</button></div>'
+}
+
+/* ------------------------------------------------------------------ *
+ * 能力 tab
+ * ------------------------------------------------------------------ */
+function capSelect(key, value, options) {
+  return '<select data-cap="' + esc(key) + '">' + options.map(([val, label]) =>
+    '<option value="' + esc(val) + '"' + (String(value) === String(val) ? ' selected' : '') + '>' + esc(label) + '</option>').join('') + '</select>'
+}
+
+function viewCapabilities() {
+  const snap = S.snapshot
+  const d = ensureCapDraft()
+  const v = d.values
+  const gw = snap.gateway
+  let html = ''
+  html += '<div class="hint">此页修改是草稿：点击底部 <b>保存</b> 后写入 <code class="inline">' + esc(snap.plugin.home) + '\\config.json</code> 并立即热加载区域设置；请求行为在下一次网关请求起生效。「账号池」开关与自动任务开关在「账号」tab 即时生效。</div>'
+  html += '<section class="card"><div class="card-title">Qoder 接入（本地 OpenAI 兼容网关）</div>' +
+    '<dl class="kv">' +
+      '<dt>网关状态</dt><dd><span class="dot ' + (gw.running ? 'ok' : 'warn') + '"></span> ' + (gw.running ? '运行中' : '未运行（MCP / SessionStart 钩子或命令行 start 启动）') + '</dd>' +
+      '<dt>监听地址</dt><dd><code>' + esc(gw.host) + ':' + esc(gw.port) + '</code> <span class="faint">（改端口需修改 config.json 并重启网关；Base URL 与 API Key 在「接入」tab 查看/复制）</span></dd>' +
+    '</dl>' +
+    '<div style="margin-top:8px">' + toggleRowCap('gateway.autoStart', v['gateway.autoStart'], '允许自动启动网关', '开启：MCP 服务器与 Qoder SessionStart 钩子检测到网关未运行时自动在后台拉起它。') + '</div>' +
+    '<div class="row-tools"><button class="btn small" data-action="switch-tab" data-tab="setup">前往「接入」tab 获取 Base URL / API Key / Model ID</button></div>' +
+    '</section>'
+
+  html += '<section class="card"><div class="card-title">区域</div>' +
+    '<div class="field-grid">' +
+      '<div class="field"><label>默认区域（无前缀模型 id 的优先区域）</label>' + capSelect('defaultRegion', v['defaultRegion'], [['auto', '自动（有账号的区域优先）'], ['cn', '国内版'], ['global', '国际版']]) + '</div>' +
+    '</div>' +
+    '<div>' + toggleRowCap('regions.cn.enabled', v['regions.cn.enabled'], '启用国内版供应商', '关闭后国内版模型从 /v1/models 与 MCP 工具中撤下；账号、积分与目录保留，重新开启即恢复。') + '</div>' +
+    '<div>' + toggleRowCap('regions.global.enabled', v['regions.global.enabled'], '启用国际版供应商', '同上，作用于国际版（global/ 前缀模型）。') + '</div>' +
+    '</section>'
+
+  html += '<section class="card"><div class="card-title">账号池策略 <span class="sub">「启用账号池」与排序模式（自动/手动）在「账号」tab 设置；修改后在下一次请求起生效</span></div>' +
+    '<div class="field-grid">' +
+      '<div class="field"><label>积分安全线（creditFloor）</label><input type="number" min="0" step="1" data-cap="pool.creditFloor" value="' + esc(v['pool.creditFloor']) + '"><span class="cap">低于此剩余积分的账号不参与排队；0 = 不设门槛。积分用尽/低于门槛的账号会先停用，直到余额回升。</span></div>' +
+    '</div></section>'
+
+  html += '<section class="card"><div class="card-title">请求行为 <span class="sub">修改后在下一次请求起生效</span></div>' +
+    toggleRowCap('request.keepPromptLast', v['request.keepPromptLast'], '把注入块移到真实输入之前（keepPromptLast）', '修正 WorkBuddy 用量页「请求」列把附加上下文记成用户输入的问题；只调整消息顺序，不删除内容。') +
+    '<div class="field-grid" style="margin-top:8px">' +
+      '<div class="field"><label>频道校验扰动策略（channelPerturbation）</label>' + capSelect('request.channelPerturbation', v['request.channelPerturbation'], [['off', 'off（不扰动）'], ['failure', 'failure（被拒后学习，默认）'], ['always', 'always（总是扰动）']]) + '<span class="cap">上游 11128 渠道校验拒绝时，插件会按「system 头 → 稀疏扰动 → 密集扰动 → 全角色头」四档重试；此开关决定是否从一开始就带扰动。</span></div>' +
+      '<div class="field"><label>设备身份档位（wireProfile）</label>' + capSelect('request.wireProfile', v['request.wireProfile'], [['', '默认（balanced）'], ['balanced', 'balanced'], ['conservative', 'conservative（逐字节回退档）']]) + '</div>' +
+    '</div>' +
+    toggleRowCap('request.usageIdentity', v['request.usageIdentity'], 'chat 请求携带官方客户端身份头（usageIdentity）', '让上游用量页把请求记到官方客户端名下。') +
+    toggleRowCap('request.sessionTitleModel', v['request.sessionTitleModel'], '会话标题请求改写到免费模型（sessionTitleModel）', '识别 DSH 模板的新会话标题请求并改写到隐藏轻量模型 wb-lite（0 积分）；Qoder 客户端通常不发这类请求。') +
+    '</section>'
+
+  html += '<div class="savebar"><span class="dirty">' + (d.dirty ? '有未保存的能力配置改动' : '') + '</span>' +
+    '<button class="btn" data-action="cap-discard" ' + (!d.dirty || S.busy ? 'disabled' : '') + '>放弃修改</button>' +
+    '<button class="btn primary" data-action="cap-save" ' + (!d.dirty || S.busy ? 'disabled' : '') + '>保存</button></div>'
+  return html
+}
+
+function toggleRowCap(key, checked, label, help) {
+  return '<div class="toggle-row"><button class="switch' + (checked ? ' on' : '') + '" role="switch" aria-checked="' + (checked ? 'true' : 'false') + '" aria-label="' + esc(label) + '" data-toggle-cap="' + esc(key) + '"></button>' +
+    '<div><div class="toggle-label">' + esc(label) + '</div><div class="toggle-help">' + esc(help) + '</div></div></div>'
+}
+
+function buildCapPatch(draft) {
+  const snap = S.snapshot
+  const base = {
+    'defaultRegion': snap.config.defaultRegion,
+    'gateway.autoStart': snap.gateway.autoStart,
+    'regions.cn.enabled': snap.config.regions.cn.enabled !== false,
+    'regions.global.enabled': snap.config.regions.global.enabled !== false,
+    'pool.creditFloor': snap.config.pool.creditFloor,
+    'request.keepPromptLast': snap.config.request.keepPromptLast,
+    'request.channelPerturbation': snap.config.request.channelPerturbation,
+    'request.usageIdentity': snap.config.request.usageIdentity,
+    'request.wireProfile': snap.config.request.wireProfile || '',
+    'request.sessionTitleModel': snap.config.request.sessionTitleModel,
+  }
+  const patch = {}
+  for (const [key, value] of Object.entries(draft.values)) {
+    let next = value
+    if (key === 'pool.creditFloor') {
+      next = Number(value)
+      if (!Number.isFinite(next) || next < 0) next = 0
+    }
+    if (key === 'request.wireProfile' && next === '') next = null
+    if (base[key] !== next) patch[key] = next
+  }
+  return patch
+}
+
+/* ------------------------------------------------------------------ *
+ * 诊断 tab (read-only)
+ * ------------------------------------------------------------------ */
+function viewDiagnostics() {
+  const snap = S.snapshot
+  const region = S.region
+  const r = snap.regions[region]
+  const cfg = snap.config
+  const cat = r.catalog || {}
+  const stats = r.stats || {}
+  let html = ''
+  html += '<div class="hint">只读事实表，专为整段贴进问题反馈而设：不含任何令牌/API Key。</div>'
+  html += '<section class="card"><div class="card-title">诊断信息 <span class="sub">' + REGION_LABEL[region] + '</span><span class="spacer"></span><button class="btn small" data-action="copy-diagnostics">复制诊断信息</button></div>' +
+    '<dl class="kv">' +
+      '<dt>插件 / 版本</dt><dd>' + esc(snap.plugin.name) + ' v' + esc(snap.plugin.version) + '</dd>' +
+      '<dt>插件家目录</dt><dd><code>' + esc(snap.plugin.home) + '</code></dd>' +
+      '<dt>当前区域 / 状态</dt><dd>' + REGION_LABEL[region] + ' · ' + (r.enabled ? '已启用' : '已停用') + '</dd>' +
+      '<dt>上游域名</dt><dd>' + esc(r.upstream || '') + '</dd>' +
+      '<dt>账号数 / 当前使用</dt><dd>' + r.accounts.length + ' 个 · ' + esc(r.selectedName || (r.accountId ? r.accountId.slice(0, 8) + '…' : '自动选择')) + '</dd>' +
+      '<dt>账号池</dt><dd>' + (cfg.pool.enabled ? '开启' : '关闭') + ' · 排序 ' + esc(cfg.pool.mode || 'auto') + ' · 安全线 ' + esc(cfg.pool.creditFloor) + '</dd>' +
+      '<dt>模型目录</dt><dd>' + (cat.live ? '实时' : '静态快照') + ' · ' + (r.models || []).length + ' 个模型 · 刷新于 ' + fmtDateTime(cat.fetchedAtMs) + '</dd>' +
+      '<dt>目录最近错误</dt><dd>' + (cat.error ? '<span class="err">' + esc(String(cat.error).slice(0, 300)) + '</span>' : '无') + '</dd>' +
+      '<dt>请求统计（内存）</dt><dd>请求 ' + (stats.requests || 0) + ' · 成功 ' + (stats.successes || 0) + ' · 失败 ' + (stats.failures || 0) + ' · 换号 ' + (stats.failovers || 0) + ' · 已计积分 ' + fmtNum(stats.credits || 0) + '</dd>' +
+      '<dt>本地网关</dt><dd>' + esc(snap.gateway.baseUrl) + ' · ' + (snap.gateway.running ? '运行中' : '未运行') + ' · API Key ' + esc(snap.gateway.apiKeyMasked) + '</dd>' +
+    '</dl></section>'
+  html += '<section class="card"><div class="card-title">账号冷却 / 探测记录</div>' +
+    ((r.probes || []).length === 0 ? '<div class="empty">本进程内还没有账号被排除或测试。</div>' :
+      '<table class="table"><thead><tr><th>账号</th><th>结果</th><th>时间</th><th>模型</th><th>说明</th></tr></thead><tbody>' +
+      r.probes.map(probe => {
+        const account = r.accounts.find(a => a.id === probe.accountId)
+        return '<tr><td>' + esc(account ? (account.name || account.shortId) : String(probe.accountId).slice(0, 8)) + '</td><td>' + esc(probe.outcome) + '</td><td>' + fmtDateTime(probe.atMs) + '</td><td>' + esc(probe.modelId || '-') + '</td><td>' + esc(String(probe.message || '').slice(0, 120)) + '</td></tr>'
+      }).join('') + '</tbody></table>') + '</section>'
+  html += '<section class="card"><div class="card-title">配置原文（不含 API Key）</div><details><summary>展开查看 config.json</summary><pre style="overflow:auto;font-size:12px;background:var(--card-soft);padding:10px;border-radius:8px">' + esc(JSON.stringify(snap.config, null, 2)) + '</pre></details></section>'
+  return html
+}
+
+/* ------------------------------------------------------------------ *
+ * 统计 tab
+ * ------------------------------------------------------------------ */
+function viewStats() {
+  const snap = S.snapshot
+  const region = S.region
+  const r = snap.regions[region]
+  const stats = r.stats || { requests: 0, successes: 0, failures: 0, failovers: 0, credits: 0, byModel: [] }
+  const accounts = r.accounts || []
+  let total = 0, soon = 0
+  for (const account of accounts) {
+    if (account.credits) { total += account.credits.total || 0; soon += account.credits.expiringSoon || 0 }
+  }
+  let html = '<div class="hint">' + REGION_LABEL[region] + ' · 账号数 ' + accounts.length + '</div>'
+  html += '<section class="card"><div class="card-title">积分与请求概览</div><div class="field-grid">' +
+    statBox('剩余积分合计', fmtNum(total)) + statBox('3 天内到期', fmtNum(soon)) +
+    statBox('请求（内存）', fmtNum(stats.requests || 0)) + statBox('成功 / 失败 / 换号', (stats.successes || 0) + ' / ' + (stats.failures || 0) + ' / ' + (stats.failovers || 0)) +
+    statBox('已计积分（内存）', fmtNum(stats.credits || 0)) + '</div>' +
+    '<div class="hint">请求统计为网关进程内存态（重启清零）；积分读数为各账号只读查询结果（缓存 60 秒）。</div></section>'
+
+  html += '<section class="card"><div class="card-title">各账号剩余积分</div>'
+  if (accounts.length === 0) html += '<div class="empty">暂无账号</div>'
+  else {
+    html += '<table class="table"><thead><tr><th>账号</th><th>剩余</th><th>3天内到期</th><th>套餐明细（剩余 &gt; 0）</th></tr></thead><tbody>'
+    for (const account of accounts) {
+      const credits = account.credits
+      const pkgs = credits && Array.isArray(credits.packages) ? credits.packages.filter(p => p.remain > 0) : []
+      html += '<tr><td>' + esc(account.name || account.shortId) + (account.selected ? ' <span class="tag current">当前使用</span>' : '') + '</td>' +
+        '<td><b>' + (credits ? fmtNum(credits.total) : '-') + '</b></td>' +
+        '<td>' + (credits ? fmtNum(credits.expiringSoon) : '-') + '</td>' +
+        '<td>' + (pkgs.length === 0 ? '<span class="faint">' + (credits ? '无' : '余额不可读') + '</span>' : pkgs.map(pkg =>
+          '<div>' + esc(pkg.name || '套餐') + '：<b>' + fmtNum(pkg.remain) + '</b>' + (pkg.size ? ' / ' + fmtNum(pkg.size) : '') + (pkg.monthly ? ' <span class="tag">月度</span>' : '') +
+          (pkg.expiresAtMs ? ' · 到期 ' + fmtDateTime(pkg.expiresAtMs) : '') + (pkg.refreshAtMs ? ' · 重置 ' + fmtDateTime(pkg.refreshAtMs) : '') + '</div>').join('')) + '</td></tr>'
+    }
+    html += '</tbody></table>'
+  }
+  html += '</section>'
+
+  const byModel = stats.byModel || []
+  html += '<section class="card"><div class="card-title">按模型统计（内存）</div>' +
+    (byModel.length === 0 ? '<div class="empty">本次网关启动后还没有请求。</div>' :
+      '<table class="table"><thead><tr><th>模型</th><th>请求数</th><th>已计积分</th></tr></thead><tbody>' +
+      byModel.map(row => '<tr><td>' + esc(row.modelId) + '</td><td>' + row.requests + '</td><td>' + fmtNum(row.credits) + '</td></tr>').join('') + '</tbody></table>') +
+    '</section>'
+  return html
+}
+
+function statBox(label, value) {
+  return '<div class="field"><label>' + esc(label) + '</label><div style="font-size:18px;font-weight:700;font-variant-numeric:tabular-nums">' + esc(value) + '</div></div>'
+}
+
+/* ------------------------------------------------------------------ *
+ * 接入 tab
+ * ------------------------------------------------------------------ */
+function setupSelectionFor(r) {
+  const region = S.region
+  if (!S.setupPicked[region]) {
+    // 默认全不选：由用户按需勾选要添加到 Qoder 的模型。
+    S.setupPicked[region] = new Set()
+  }
+  return S.setupPicked[region]
+}
+
+function viewSetup() {
+  const snap = S.snapshot
+  const region = S.region
+  const r = snap.regions[region]
+  const gw = snap.gateway
+  const models = r.models || []
+  const cat = r.catalog || {}
+  const picked = setupSelectionFor(r)
+  const revealed = S.revealedKey !== null && S.revealedKey !== undefined
+  const pickedCount = models.filter(m => picked.has(m.id)).length
+  let html = ''
+  html += '<div class="hint">两条使用路径：① 把 WorkBuddy 配成 Qoder 的自定义模型（主模型，自动消耗 WorkBuddy 积分）；② 在对话中让 Agent 调用 WorkBuddy MCP 工具。本页可直接显示/复制全部接入参数，无需命令行。</div>'
+
+  html += '<section class="card"><div class="card-title">一、接入参数 <span class="sub">复制后粘贴到 Qoder → 设置 → 模型 → 添加模型 → 自定义</span></div>' +
+    '<dl class="kv">' +
+      '<dt>供应商 / API 类型</dt><dd><b>OpenAI Compatible</b> · <b>Chat Completions API</b></dd>' +
+      '<dt>Base URL</dt><dd><code>' + esc(gw.baseUrl) + '</code> <button class="btn small" data-action="copy-base-url">复制</button></dd>' +
+      '<dt>API Key</dt><dd>' + (revealed
+        ? '<code id="gw-key-plain">' + esc(S.revealedKey) + '</code> <button class="btn small" data-action="copy-api-key">复制</button> <button class="btn small" data-action="hide-key">隐藏</button>'
+        : '<code>' + esc(gw.apiKeyMasked) + '</code> <button class="btn small" data-action="reveal-key">显示 API Key</button> <button class="btn small" data-action="copy-api-key">复制 API Key</button>') + '</dd>' +
+    '</dl>' +
+    '<div class="hint">API Key 是只监听本机 <code class="inline">' + esc(gw.host) + ':' + esc(gw.port) + '</code> 的本地网关密钥（不是 WorkBuddy 账号令牌），只应粘贴到本机 Qoder 的模型配置里。默认打码，点击「显示 API Key」才从插件读取明文。</div>' +
+    '<div class="row-tools"><button class="btn small" data-action="copy-setup">复制接入参数（JSON）</button><button class="btn small" data-action="switch-tab" data-tab="capabilities">去能力 tab 查看网关状态</button></div>' +
+    '</section>'
+
+  html += '<section class="card"><div class="card-title">二、选择模型并复制 Model ID <span class="sub">' + REGION_LABEL[region] + ' · 已选 ' + pickedCount + ' / ' + models.length + '</span><span class="spacer"></span>' +
+    '<button class="btn small" data-action="refresh-catalog" ' + (S.busy ? 'disabled' : '') + '>↻ 刷新模型目录</button>' +
+    '<button class="btn small" data-action="setup-all">全选</button>' +
+    '<button class="btn small" data-action="setup-none">全不选</button>' +
+    '<button class="btn primary" data-action="copy-picked-ids" ' + (pickedCount === 0 ? 'disabled' : '') + '>复制勾选的 Model ID（' + pickedCount + '）</button></div>'
+  html += '<div class="hint">模型目录：' + (cat.live ? '<span class="ok">实时</span>（刷新于 ' + fmtDateTime(cat.fetchedAtMs) + '）' : '静态快照（尚未读取上游目录）') +
+    (cat.error ? ' · <span class="err">最近错误：' + esc(String(cat.error).slice(0, 160)) + '</span>' : '') + '</div>'
+  if (models.length === 0) {
+    html += '<div class="empty">本区暂无模型：先到「账号」tab 登录账号，再点上方「↻ 刷新模型目录」。</div>'
+  } else {
+    html += '<div class="hint">在 Qoder 的「添加模型」里，一个自定义接口可添加多个 Model ID：复制上面的 Model ID 逐个粘贴，或点每行的「复制」。按表格的能力列填写上下文窗口 / 视觉 / 思考档位。</div>'
+    html += '<table class="table"><thead><tr><th></th><th>Model ID（Qoder 里填这个）</th><th>名称 · 倍率</th><th>上下文窗口</th><th>视觉</th><th>思考档位</th><th></th></tr></thead><tbody>'
+    for (const m of models) {
+      const reasoning = m.reasoning || {}
+      const efforts = Array.isArray(reasoning.supportedEfforts) ? reasoning.supportedEfforts.join(' / ') : '-'
+      const mult = m.creditMultiplier === null || m.creditMultiplier === undefined ? '未公布' : (m.creditMultiplier === 0 ? '免费 x0' : 'x' + m.creditMultiplier)
+      html += '<tr><td><input type="checkbox" aria-label="选择 ' + esc(m.name) + '" data-setup-model="' + esc(m.id) + '" ' + (picked.has(m.id) ? 'checked ' : '') + '></td>' +
+        '<td><code class="inline">' + esc(m.gatewayId) + '</code></td>' +
+        '<td>' + esc(m.name) + ' <span class="faint">· ' + esc(mult) + '</span></td>' +
+        '<td>' + esc(String(m.contextWindow)) + '</td>' +
+        '<td>' + (m.supportsImages ? '开' : '关') + '</td>' +
+        '<td>' + esc(efforts) + (reasoning.defaultEffort ? ' <span class="faint">默认 ' + esc(reasoning.defaultEffort) + '</span>' : '') + '</td>' +
+        '<td><button class="btn small" data-action="copy-one-model-id" data-model-id="' + esc(m.gatewayId) + '">复制</button></td></tr>'
+    }
+    html += '</tbody></table>'
+  }
+  html += '<div class="hint">说明：Qoder 的自定义模型由 Qoder 客户端自己管理，插件无法代为注册，因此登录后不会像 DSH 版那样自动出现在模型选择器里；本页把 Base URL、API Key 与 Model ID 都显示出来并可一键复制。只添加常用模型即可，其余交给 <b>/workbuddy 与 MCP 工具</b>（无需任何模型配置，登录后即可用）。</div>'
+  html += '</section>'
+
+  html += '<section class="card"><div class="card-title">三、在对话中使用 MCP 工具</div>' +
+    '<div class="muted">斜杠命令：<code class="inline">/workbuddy</code>、<code class="inline">/workbuddy-credits</code>、<code class="inline">/workbuddy-models</code>；技能 <code class="inline">workbuddy</code>。</div>' +
+    '<table class="table" style="margin-top:8px"><thead><tr><th>工具</th><th>作用</th><th>消耗积分</th></tr></thead><tbody>' +
+      '<tr><td>workbuddy_list_models</td><td>模型清单：倍率、上下文、图片、工具、思考档位</td><td>否</td></tr>' +
+      '<tr><td>workbuddy_ask</td><td>让 WorkBuddy 模型回答一个自包含提示（可带图片）</td><td>是（免费模型 0）</td></tr>' +
+      '<tr><td>workbuddy_credits / workbuddy_accounts</td><td>各账号积分 / 本机账号列表</td><td>否</td></tr>' +
+      '<tr><td>workbuddy_use_account</td><td>切换某区域优先账号（auto 恢复自动）</td><td>否</td></tr>' +
+      '<tr><td>workbuddy_web_search</td><td>WorkBuddy 登录态联网搜索（fast / agentic）</td><td>fast 否 / agentic 是</td></tr>' +
+      '<tr><td>workbuddy_generate_image / workbuddy_generate_video</td><td>文生图/改图、文生视频/图生视频</td><td>是</td></tr>' +
+      '<tr><td>workbuddy_checkin / workbuddy_benefits</td><td>每日签到、福利活动（默认只读，claim=true 才领取）</td><td>领取增加积分</td></tr>' +
+    '</tbody></table></section>'
+  html += '<section class="card"><div class="card-title">四、命令行速查 <span class="sub">可选；面板已覆盖常用操作</span></div>' +
+    '<table class="table"><thead><tr><th>命令</th><th>作用</th></tr></thead><tbody>' +
+      [['start / stop / serve', '后台启动 / 停止 / 前台运行本地网关'],
+       ['setup', '打印 Base URL + API Key + Model ID 示例'],
+       ['copy-key', '把本地网关 API Key 复制到剪贴板（只打印打码确认）'],
+       ['status [--show-key]', '网关与账号概览'],
+       ['models [--refresh] [--ids]', '模型清单与积分倍率；--ids 每行一个 Model ID'],
+       ['credits', '各账号剩余积分'],
+       ['accounts / use-account <id|auto>', '账号列表 / 切换优先账号'],
+       ['login [--region cn|global]', '浏览器 OAuth 登录新账号（可重复登录多账号）'],
+       ['logout [--region cn|global]', '清除插件保存的登录凭据'],
+       ['checkin [--claim] / benefits [--claim]', '每日签到、福利活动（默认只读）'],
+       ['doctor [--json]', '无令牌诊断报告']].map(([cmd, desc]) =>
+        '<tr><td><code class="inline">qoder-connect-workbuddy ' + esc(cmd) + '</code></td><td>' + esc(desc) + '</td></tr>').join('') +
+    '</tbody></table>' +
+    '<div class="hint">在插件目录内可用 <code class="inline">node bin/qoder-connect-workbuddy.mjs &lt;command&gt;</code>，或把可执行文件加入 PATH。</div></section>'
+  return html
+}
+
+/* ------------------------------------------------------------------ *
+ * Interaction handlers
+ * ------------------------------------------------------------------ */
+document.getElementById('topbar').addEventListener('click', (event) => {
+  const regionBtn = event.target.closest('[data-region]')
+  if (regionBtn) { S.region = regionBtn.dataset.region; S.login = null; render(); return }
+  if (event.target.closest('#btn-refresh')) void refreshSnapshot()
+})
+document.getElementById('tabs').addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-tab]')
+  if (!btn) return
+  S.tab = btn.dataset.tab
+  render()
+})
+
+const viewEl = document.getElementById('view')
+
+viewEl.addEventListener('click', (event) => {
+  // Toggle switches are <button> elements: they emit click, not change.
+  const toggleBtn = event.target.closest('[data-toggle]')
+  if (toggleBtn && !toggleBtn.disabled) {
+    const key = toggleBtn.dataset.toggle
+    const next = toggleBtn.getAttribute('aria-checked') !== 'true'
+    void saveConfig({ [key]: next })
+    return
+  }
+  const capToggle = event.target.closest('[data-toggle-cap]')
+  if (capToggle && !capToggle.disabled) {
+    const draft = ensureCapDraft()
+    const key = capToggle.dataset.toggleCap
+    draft.values[key] = !draft.values[key]
+    draft.dirty = true
+    render()
+    return
+  }
+  const btn = event.target.closest('[data-action]')
+  if (!btn || btn.disabled) return
+  const action = btn.dataset.action
+  const accountId = btn.dataset.accountId
+  const r = S.snapshot.regions[S.region]
+  if (action === 'switch-tab') { S.tab = btn.dataset.tab; render(); return }
+  if (action === 'copy-base-url') { copyText(S.snapshot.gateway.baseUrl); return }
+  if (action === 'reveal-key') { void revealGatewayKey(); return }
+  if (action === 'hide-key') { S.revealedKey = null; render(); return }
+  if (action === 'copy-api-key') { void copyGatewayKey(); return }
+  if (action === 'setup-all' || action === 'setup-none') {
+    const picked = setupSelectionFor(r)
+    picked.clear()
+    if (action === 'setup-all') for (const m of r.models) picked.add(m.id)
+    render()
+    return
+  }
+  if (action === 'copy-picked-ids') {
+    const picked = setupSelectionFor(r)
+    const ids = r.models.filter(m => picked.has(m.id)).map(m => m.gatewayId)
+    if (ids.length === 0) { toast('先勾选至少一个模型', 'err'); return }
+    copyText(ids.join('\n'))
+    toast('已复制 ' + ids.length + ' 个 Model ID（每行一个）')
+    return
+  }
+  if (action === 'copy-one-model-id') { copyText(btn.dataset.modelId || ''); return }
+  if (action === 'copy-setup') {
+    copyText(JSON.stringify({ provider: 'OpenAI Compatible', apiType: 'Chat Completions API', baseUrl: S.snapshot.gateway.baseUrl, apiKey: S.revealedKey || '(点击「显示 API Key」后重新复制可包含完整 Key)', modelIds: S.snapshot.regions[S.region].models.map(m => m.gatewayId) }, null, 2))
+    return
+  }
+  if (action === 'copy-diagnostics') { copyText(buildDiagnosticsText()); return }
+
+  if (action === 'select-all-accounts') { void saveConfig({ 'pool.selected': null }); return }
+  if (action === 'select-none-accounts') {
+    // "None checked" is represented by an explicit list containing a sentinel we never store:
+    // pool.selected = [] means "none" (normalizeConfig drops empty arrays, so we use a single
+    // never-matching id-free marker through `pool.selected: ['']`? no — see server: [] is dropped).
+    void saveConfig({ 'pool.selected': ['__none__'] })
+    return
+  }
+  if (action === 'sort-auto') { void saveConfig({ 'pool.mode': 'auto' }); return }
+  if (action === 'sort-manual') {
+    const order = r.accounts.map(a => a.id)
+    const patch = { 'pool.mode': 'manual' }
+    if (order.length > 0) patch['pool.order'] = (S.snapshot.config.pool.order && S.snapshot.config.pool.order.length > 0) ? S.snapshot.config.pool.order : order
+    void saveConfig(patch)
+    return
+  }
+  if (action === 'batch-checkin') { void batch('checkin', r); return }
+  if (action === 'batch-redeem') { void batch('redeem-growth', r); return }
+  if (action === 'batch-activate') { void batch('activate-today', r); return }
+  if (action === 'batch-probe') { void batchProbe(r); return }
+  if (action === 'rescan-accounts') { void runAction('rescan-accounts', { region: S.region }).then(d => { if (d) toast('已重新检测账号'); }); return }
+  if (action === 'clear-cooldowns') { void runAction('clear-cooldowns', { region: S.region }).then(d => { if (d) toast('已清除所有账号冷却'); }); return }
+  if (action === 'set-current') { void saveConfig({ [`regions.${S.region}.accountId`]: accountId }); return }
+  if (action === 'unset-current') { void saveConfig({ [`regions.${S.region}.accountId`]: null }); return }
+  if (action === 'probe-one') { void probeAccounts([accountId]); return }
+  if (action === 'remove-account-ask') { S.confirmRemove = { region: S.region, accountId }; render(); return }
+  if (action === 'remove-account-cancel') { S.confirmRemove = null; render(); return }
+  if (action === 'remove-account-confirm') {
+    S.confirmRemove = null
+    void runAction('remove-account', { region: S.region, accountId }).then(d => { if (d && d.ok) toast('已移除账号 ' + String(accountId).slice(0, 8) + '…') })
+    return
+  }
+  if (action === 'login-start') { void startLogin(); return }
+  if (action === 'login-open') { if (S.login && S.login.verificationUri) void App.openLink(S.login.verificationUri); return }
+  if (action === 'login-cancel') { stopLogin(); S.login = null; render(); return }
+  if (action === 'refresh-catalog') {
+    void runAction('refresh-catalog', { region: S.region }).then(d => {
+      if (!d) return
+      const cat = d.snapshot.regions[S.region].catalog
+      toast(cat.live && !cat.error ? '模型目录已刷新（' + d.snapshot.regions[S.region].models.length + ' 个模型）' : '刷新失败：' + (cat.error || '未知错误'), cat.live && !cat.error ? '' : 'err')
+    })
+    return
+  }
+  if (action === 'cap-discard') { S.capDraft = null; render(); return }
+  if (action === 'cap-save') {
+    const draft = ensureCapDraft()
+    const patch = buildCapPatch(draft)
+    if (Object.keys(patch).length === 0) { S.capDraft = null; render(); return }
+    void saveConfig(patch).then(data => { if (data) { S.capDraft = null; render() } })
+    return
+  }
+})
+
+viewEl.addEventListener('change', (event) => {
+  const target = event.target
+  if (!(target instanceof HTMLElement)) return
+  if (target.dataset.checkAccount !== undefined) {
+    const r = S.snapshot.regions[S.region]
+    const checked = selectedAccountIds(r, r.accounts)
+    const id = target.dataset.checkAccount
+    const next = checked.includes(id) ? checked.filter(x => x !== id) : [...checked, id]
+    const all = r.accounts.map(a => a.id)
+    const allChecked = all.every(x => next.includes(x))
+    void saveConfig({ 'pool.selected': allChecked ? null : (next.length === 0 ? ['__none__'] : next) })
+    return
+  }
+  if (target.dataset.setupModel !== undefined) {
+    const picked = setupSelectionFor(S.snapshot.regions[S.region])
+    if (target.checked) picked.add(target.dataset.setupModel)
+    else picked.delete(target.dataset.setupModel)
+    render()
+    return
+  }
+  if (target.dataset.cap !== undefined) {
+    const draft = ensureCapDraft()
+    draft.values[target.dataset.cap] = target.value
+    draft.dirty = true
+    render()
+    return
+  }
+})
+
+async function batch(action, r) {
+  const ids = selectedAccountIds(r, r.accounts)
+  if (ids.length === 0) { toast('先勾选至少一个账号', 'err'); return }
+  const data = await runAction(action, { region: S.region, accountIds: ids })
+  if (data && data.entries) updateLastResult(data.entries, { checkin: '签到结果', 'redeem-growth': '兑换结果', 'activate-today': '点亮结果' }[action] || '结果')
+}
+
+async function batchProbe(r) {
+  const ids = selectedAccountIds(r, r.accounts)
+  if (ids.length === 0) { toast('先勾选至少一个账号', 'err'); return }
+  await probeAccounts(ids)
+}
+
+async function probeAccounts(ids) {
+  const data = await runAction('probe', { region: S.region, accountIds: ids })
+  if (!data) return
+  const entries = data.entries || []
+  const lines = entries.map(e => (e.accountName || String(e.accountId).slice(0, 8)) + '：' + (e.ok === false ? '失败 · ' + (e.detail || '') : '可用 · 剩余积分 ' + fmtNum(e.credits) + (e.status === 'checked-in' ? ' · 今日已签到' : ' · 今日未签到')))
+  toast('测试完成\n' + lines.join('\n'), entries.some(e => e.ok === false) ? 'err' : '')
+}
+
+async function startLogin() {
+  const data = await runAction('login-start', { region: S.region })
+  if (!data) return
+  if (!data.ok || !data.login) { toast(data.error || '无法开始登录', 'err'); return }
+  S.login = { region: S.region, loginId: data.login.loginId, verificationUri: data.login.verificationUri, expiresIn: data.login.expiresIn, status: 'waiting', name: '', error: '' }
+  render()
+  if (S.loginTimer) clearInterval(S.loginTimer)
+  const startedAt = Date.now()
+  S.loginTimer = setInterval(() => {
+    if (!S.login || S.login.status !== 'waiting') { clearInterval(S.loginTimer); S.loginTimer = null; return }
+    if (Date.now() - startedAt > (S.login.expiresIn || 600) * 1000) {
+      S.login.status = 'error'; S.login.error = '登录超时，请重新发起'; clearInterval(S.loginTimer); S.loginTimer = null; render(); return
+    }
+    void pollLogin()
+  }, 2000)
+}
+
+async function pollLogin() {
+  if (!S.login || S.login.status !== 'waiting') return
+  try {
+    const result = await App.callTool('workbuddy_panel_action', { action: 'login-poll', params: { region: S.login.region, loginId: S.login.loginId } })
+    const data = result.structuredContent || {}
+    if (data.snapshot) S.snapshot = data.snapshot
+    if (data.login && data.login.pending === false) {
+      if (S.loginTimer) { clearInterval(S.loginTimer); S.loginTimer = null }
+      if (data.ok) {
+        S.login.status = 'done'; S.login.name = data.login.name || ''
+        toast('登录成功：' + (data.login.name || data.login.accountId || ''))
+        // 登录成功后自动刷新该区域的模型目录，使「接入」tab 可复制的 Model ID 立即联动。
+        void refreshCatalogSilently(S.login.region)
+      } else {
+        S.login.status = 'error'; S.login.error = data.error || (data.login && data.login.error) || '登录失败'
+      }
+    }
+    render()
+  } catch (error) {
+    // Transport blip: keep polling; the server session deadline ends a stuck login.
+  }
+}
+
+function stopLogin() {
+  if (S.loginTimer) { clearInterval(S.loginTimer); S.loginTimer = null }
+}
+
+async function refreshCatalogSilently(region) {
+  try {
+    const result = await App.callTool('workbuddy_panel_action', { action: 'refresh-catalog', params: { region } })
+    const data = result.structuredContent || {}
+    if (data.snapshot) { S.snapshot = data.snapshot; render() }
+  } catch {
+    // 保底：保留当前快照，用户仍可在「接入」tab 手动点「刷新模型目录」。
+  }
+}
+
+async function fetchGatewayKey() {
+  if (S.revealedKey !== null) return S.revealedKey
+  const result = await App.callTool('workbuddy_panel_key', {})
+  const key = result && result.structuredContent && result.structuredContent.apiKey
+  if (typeof key !== 'string' || key === '') throw new Error('未能读取本地网关 API Key')
+  S.revealedKey = key
+  return key
+}
+
+async function revealGatewayKey() {
+  try { await fetchGatewayKey(); render() }
+  catch (error) { toast('读取 API Key 失败：' + (error.message || String(error)), 'err') }
+}
+
+async function copyGatewayKey() {
+  try { const key = await fetchGatewayKey(); render(); copyText(key) }
+  catch (error) { toast('复制 API Key 失败：' + (error.message || String(error)), 'err') }
+}
+
+function copyText(text) {
+  const done = () => toast('已复制到剪贴板')
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done))
+  } else fallbackCopy(text, done)
+}
+
+function fallbackCopy(text, done) {
+  try {
+    const area = document.createElement('textarea')
+    area.value = text
+    area.style.position = 'fixed'
+    area.style.opacity = '0'
+    document.body.appendChild(area)
+    area.select()
+    document.execCommand('copy')
+    document.body.removeChild(area)
+    done()
+  } catch { toast('复制失败，请手动选择文本', 'err') }
+}
+
+function buildDiagnosticsText() {
+  const snap = S.snapshot
+  const region = S.region
+  const r = snap.regions[region]
+  return JSON.stringify({
+    plugin: snap.plugin,
+    region,
+    regionEnabled: r.enabled,
+    accounts: r.accounts.length,
+    selected: r.selectedName || r.accountId,
+    pool: snap.config.pool,
+    accounts_cfg: snap.config.accounts,
+    request: snap.config.request,
+    catalog: r.catalog,
+    stats: r.stats,
+    probes: r.probes,
+    gateway: { baseUrl: snap.gateway.baseUrl, running: snap.gateway.running, autoStart: snap.gateway.autoStart },
+  }, null, 2)
+}
+
+/* ------------------------------------------------------------------ *
+ * Bootstrap
+ * ------------------------------------------------------------------ */
+async function boot() {
+  try {
+    await App.connect()
+  } catch (error) {
+    document.getElementById('view').innerHTML = '<div class="loading">无法连接 Qoder 宿主：' + esc(error.message || String(error)) + '</div>'
+    return
+  }
+  // The host pushes tool-result after mounting; if it does not arrive shortly,
+  // ask the server for a snapshot ourselves (explicit read-only refresh).
+  setTimeout(() => {
+    if (!S.snapshot && !S.closed) void refreshSnapshot()
+  }, 900)
+}
+void boot()
+</script>
+</body>
+</html>

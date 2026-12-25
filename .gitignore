@@ -1,0 +1,22 @@
+# build / publish output
+node_modules/
+*.tgz
+coverage/
+dist/
+
+# local runtime state (never commit)
+.tmp*/
+*.log
+*.pid
+.qoder/
+.qoder-connect-workbuddy/
+workbuddy-vault/
+
+# OS noise
+.DS_Store
+Thumbs.db
+__MACOSX/
+
+# editors
+.idea/
+.vscode/
