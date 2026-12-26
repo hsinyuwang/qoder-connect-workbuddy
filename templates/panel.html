@@ -145,7 +145,7 @@ const App = {
     })
     return this.request('ui/initialize', {
       protocolVersion: '2026-01-26',
-      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.2.22' },
+      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.2.23' },
       appCapabilities: {},
     }).then((result) => {
       this.hostContext = (result && result.hostContext) || {}
@@ -470,7 +470,8 @@ function viewAccounts() {
   const accounts = r.accounts || []
   const selection = new Set(selectedAccountIds(r, accounts))
   const checkedCount = accounts.filter(a => selection.has(a.id)).length
-  const todayChecked = countTodayChecked(accounts, snap.nowMs)
+  const checkinAccounts = accounts.filter(a => !a.enterprise)
+  const todayChecked = countTodayChecked(checkinAccounts, snap.nowMs)
   const stats = r.stats || { requests: 0, credits: 0 }
 
   let html = ''
@@ -496,7 +497,11 @@ function viewAccounts() {
   html += '<div class="row-tools"><label class="toggle-label" for="pool-credit-floor">积分安全线（creditFloor）</label>' +
     '<input id="pool-credit-floor" type="number" min="0" step="1" data-pool-floor="' + esc(region) + '" value="' + esc(pool.creditFloor ?? 0) + '" style="width:96px">' +
     '<span class="faint">低于此剩余积分的账号不参与排队；0 = 不设门槛（修改后失焦/回车保存）</span></div>'
-  html += '<div class="hint">今日：' + (accounts.length === 0 ? '暂无账号' : todayChecked + ' / ' + accounts.length + ' 个账号已签（以最近一次测试/签到结果为准）') + '</div>'
+  html += '<div class="hint">今日：' + (accounts.length === 0
+    ? '暂无账号'
+    : todayChecked + ' / ' + checkinAccounts.length + ' 个账号已签' +
+      (checkinAccounts.length !== accounts.length ? '（另有 ' + (accounts.length - checkinAccounts.length) + ' 个企业账号无每日签到）' : '') +
+      '（以最近一次测试/签到结果为准）') + '</div>'
   html += '</section>'
 
   // 账号列表 card

@@ -604,9 +604,11 @@ export async function checkin(
       try {
         const status = await stacks[region].client.fetchCheckinStatus(credential)
         row.status = { ...status }
+        await stacks[region].recordCheckinStatus(account.id, status.todayCheckedIn ? 'checked-in' : 'not-checked-in')
         if (options?.claim === true && !status.todayCheckedIn) {
           const claim = await stacks[region].client.claimDailyCheckin(credential)
           row.claim = { ...claim }
+          await stacks[region].recordCheckinStatus(account.id, 'checked-in')
         }
       } catch (error: unknown) {
         row.error = error instanceof Error ? error.message : String(error)

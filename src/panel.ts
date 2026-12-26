@@ -598,6 +598,7 @@ export async function runPanelAction(
           if (await ctx.stacks[r].store.removeAccount(accountId)) {
             removed = true
             ctx.stacks[r].invalidateCredits()
+            await ctx.stacks[r].forgetProbe(accountId)
           }
         } catch {
           // account may live in the other region
@@ -714,6 +715,7 @@ async function probeRegionAccounts(
     for (const account of accounts) {
       if (filter !== undefined && filter.length > 0 && !filter.some(item => account.id === item || account.id.startsWith(item))) continue
       if (account.enterprise) {
+        await stack.recordProbe(account.id, 'ok', undefined, 'skipped-enterprise')
         entries.push({ region: r, accountId: account.id, accountName: account.name, ok: true, status: 'skipped-enterprise' })
         continue
       }

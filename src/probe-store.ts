@@ -135,3 +135,20 @@ export async function clearAccountProbes(region: WorkBuddyRegion): Promise<void>
     // Best-effort UI status only.
   }
 }
+
+/** Remove one deleted account's persisted probe record. Never throws. */
+export async function removeAccountProbe(region: WorkBuddyRegion, accountId: string): Promise<void> {
+  const path = accountProbesPath()
+  try {
+    await withFileLock(path, async () => {
+      const current = await readAccountProbes() ?? emptyAccountProbes()
+      const next = current.regions[region].filter(item => item.accountId !== accountId)
+      if (next.length === current.regions[region].length) return
+      current.regions[region] = next
+      current.updatedAtMs = Date.now()
+      await writeFileAtomic(path, `${JSON.stringify(current, null, 2)}\n`, { mode: 0o600 })
+    }, { waitMs: 5000 })
+  } catch {
+    // Best-effort UI status only.
+  }
+}

@@ -1,5 +1,13 @@
 # 更新日志
 
+## 0.2.23
+
+- 同类状态一致性修复（全面审查）：
+  - CLI / MCP `checkin`（只读与 `claim`）现在也会写回今日签到状态（`checked-in` / `not-checked-in` + `statusAtMs`），面板「今日已签」立即同步；
+  - 自动刷新即将过期的登录补上真正的后台轮次：调度器每次 tick（启动后 8 秒，之后每 20 分钟）对开启 `refreshCredentials` 的区域遍历账号执行 `credentialForUse(..., "background")`，凭据进入提前续期窗口或已过期时续期；仅开这一项也会执行；
+  - 企业账号不计入「今日 x/y 已签」分母并单独说明；探测时企业账号写入 `skipped-enterprise` 状态，不再一直显示「未测试」；
+  - 删除账号时同时清除该账号的内存与持久化探测记录（`forgetProbe` / `removeAccountProbe`）；
+  - 补充测试断言：CLI/MCP 签到状态写回。
 ## 0.2.22
 
 - 修复点击「签到勾选的账号」或后台自动签到成功后，面板「今日：x / y 个账号已签」仍不更新（显示 0 / 3）的问题：

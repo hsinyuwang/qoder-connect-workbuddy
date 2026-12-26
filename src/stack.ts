@@ -22,7 +22,7 @@ import {
 import { WorkBuddyCatalog, deriveCatalog, type WorkBuddyModelInfo } from './catalog.ts'
 import { readCatalogCacheSync, saveCatalogCache } from './catalog-store.ts'
 import { bumpUsageStats } from './stats-store.ts'
-import { clearAccountProbes, recordAccountProbe } from './probe-store.ts'
+import { clearAccountProbes, recordAccountProbe, removeAccountProbe } from './probe-store.ts'
 import { outcomeOfFailure } from './probe.ts'
 import {
   MODEL_BUSY_COOLDOWN_MS,
@@ -456,6 +456,13 @@ export class WorkBuddyStack {
       : { outcome: 'ok' as const, atMs: now, status, statusAtMs: now }
     this.probes.set(accountId, next)
     await recordAccountProbe(this.region, { accountId, ...next })
+  }
+
+  /** Drop an account's in-memory and persisted probe record (after account removal). */
+  async forgetProbe(accountId: string): Promise<void> {
+    this.probes.delete(accountId)
+    this.credits.delete(accountId)
+    await removeAccountProbe(this.region, accountId)
   }
 
   /** Drop cached credit readings (used after a panel save/probe). */

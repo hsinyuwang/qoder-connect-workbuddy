@@ -266,18 +266,20 @@ export function startAutomationScheduler(
 
   const tick = async (): Promise<void> => {
     if (stopped || running) return
-    const enabledActions = (region: WorkBuddyRegion): { checkin: boolean; redeem: boolean; activate: boolean } => {
+    const enabledActions = (region: WorkBuddyRegion): { checkin: boolean; redeem: boolean; activate: boolean; refresh: boolean } => {
       const rc = config.regions[region]
       return {
         // Both regions expose the daily check-in; the reward amount comes from upstream.
         checkin: rc.autoCheckin === true,
         redeem: rc.growthRedeem === true,
         activate: rc.growthActivity === true,
+        // Background credential renewal (opt-out; true unless explicitly disabled).
+        refresh: rc.refreshCredentials !== false,
       }
     }
     if (!(['cn', 'global'] as const).some(region => {
       const flags = enabledActions(region)
-      return flags.checkin || flags.redeem || flags.activate
+      return flags.checkin || flags.redeem || flags.activate || flags.refresh
     })) return
     running = true
     try {
@@ -289,12 +291,19 @@ export function startAutomationScheduler(
         if (flags.checkin) pending.push({ action: 'checkin', option: { checkin: true } })
         if (flags.redeem) pending.push({ action: 'redeem-growth', option: { redeemGrowth: true } })
         if (flags.activate) pending.push({ action: 'activate-today', option: { activateToday: true } })
-        if (pending.length === 0) continue
+        if (pending.length === 0 && !flags.refresh) continue
         let accounts
         try {
           accounts = await stacks[region].accounts()
         } catch {
           continue
+        }
+        if (flags.refresh) {
+          // Background pass: credentialForUse is a local check until a credential
+          // actually enters the early-refresh window (or has expired), then renews.
+          for (const account of accounts) {
+            await stacks[region].store.credentialForUse(account.id, 'background').catch(() => undefined)
+          }
         }
         for (const { action, option } of pending) {
           const accountIds = accounts
