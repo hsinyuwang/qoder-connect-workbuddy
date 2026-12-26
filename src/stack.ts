@@ -49,6 +49,7 @@ import {
 } from './upstream.ts'
 import type { WorkBuddyDeviceProfileLookup } from './device-profile.ts'
 import type { WorkBuddyRegionConfig } from './config.ts'
+import { CREDITS_TTL_MS } from './constants.ts'
 
 /** Minimal logger surface; never writes to stdout (reserved for the MCP protocol). */
 export interface StackLogger {
@@ -60,7 +61,7 @@ export interface StackLogger {
 /** Delay between two account attempts: the upstream's 6004 limit is volume-based. */
 export const FAILOVER_ACCOUNT_GAP_MS = 2_000
 /** How long a credits reading is reused while ranking the pool. */
-const CREDITS_FRESH_MS = 60_000
+const CREDITS_FRESH_MS = CREDITS_TTL_MS
 
 /** One account as the CLI / MCP presents it (token-free). */
 export interface RegionAccountRow {

@@ -59,6 +59,7 @@ import {
   type WorkBuddyCredentialOwner,
   type WorkBuddyReadOnlyCredentialOwner,
 } from './credential-owner.ts'
+import { CREDENTIAL } from './constants.ts'
 
 /** Normalized WorkBuddy credential, timestamps in epoch milliseconds. */
 export interface WorkBuddyCredential {
@@ -748,7 +749,8 @@ const VAULT_FORMAT_VERSION = 1
  * short-lived token is refreshed proportionally sooner instead of satisfying
  * "close to expiry" on every single call.
  */
-const CREDENTIAL_REFRESH_MARGIN_MS = 5 * 24 * 60 * 60 * 1000
+
+const CREDENTIAL_REFRESH_MARGIN_MS = CREDENTIAL.REFRESH_MARGIN_MS
 
 /**
  * Fraction of a token's lifetime past which it counts as close to expiry.
@@ -759,7 +761,7 @@ const CREDENTIAL_REFRESH_MARGIN_MS = 5 * 24 * 60 * 60 * 1000
  * it would make every call "close to expiry" and turn the threshold into a
  * refresh on every use.
  */
-const CREDENTIAL_REFRESH_MARGIN_RATIO = 0.25
+const CREDENTIAL_REFRESH_MARGIN_RATIO = CREDENTIAL.REFRESH_MARGIN_RATIO
 
 /** The vault document, as persisted. */
 interface VaultDocument {

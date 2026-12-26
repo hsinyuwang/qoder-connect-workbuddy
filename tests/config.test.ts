@@ -21,9 +21,11 @@ test('normalizeConfig fills defaults and rejects bad fields instead of throwing'
   assert.equal(config.regions.cn.enabled, false)
   assert.equal(config.regions.cn.accountId, undefined)
   assert.equal(config.regions.global.enabled, true)
-  assert.equal(config.pool.enabled, true)
-  assert.equal(config.pool.creditFloor, 0)
-  assert.deepEqual(config.pool.order, ['a'])
+  assert.equal(config.version, 2)
+  assert.equal(config.regions.cn.pool.enabled, true)
+  assert.equal(config.regions.cn.pool.creditFloor, 0)
+  assert.equal('pool' in config, false)
+  assert.equal('accounts' in config, false)
   assert.equal(config.request.channelPerturbation, 'failure')
   assert.equal(config.request.wireProfile, undefined)
   assert.equal(config.catalog.ttlMs, 15_000)
@@ -75,42 +77,44 @@ test('loadConfig without ensureApiKey never writes or invents a key', async () =
   }
 })
 
-test('per-region pool & automation switches are independent; legacy top-level values seed both regions', () => {
-  const migrated = normalizeConfig({
+test('config v2: per-region switches are independent and legacy top-level fields are ignored', () => {
+  const legacy = normalizeConfig({
+    version: 1,
+    // v1 kept one global pool/accounts block; v2 ignores it and uses region defaults.
     pool: { enabled: false, creditFloor: 7, mode: 'manual', order: ['a'], selected: ['a'] },
     accounts: { autoCheckin: true, autoRedeemGrowth: true, autoActivateToday: false, earlyRefresh: false },
-    // global overrides only creditFloor; its other switches inherit the legacy values
-    regions: { global: { pool: { creditFloor: 3 } } },
   })
-  assert.equal(migrated.regions.cn.pool.enabled, false)
-  assert.equal(migrated.regions.cn.pool.creditFloor, 7)
-  assert.equal(migrated.regions.cn.pool.mode, 'manual')
-  assert.deepEqual(migrated.regions.cn.pool.order, ['a'])
-  assert.deepEqual(migrated.regions.cn.pool.selected, ['a'])
-  assert.equal(migrated.regions.cn.autoCheckin, true)
-  assert.equal(migrated.regions.cn.growthRedeem, true)
-  assert.equal(migrated.regions.cn.growthActivity, false)
-  assert.equal(migrated.regions.cn.refreshCredentials, false)
-  assert.equal(migrated.regions.global.pool.enabled, false)
-  assert.equal(migrated.regions.global.pool.creditFloor, 3)
-  assert.equal(migrated.regions.global.pool.mode, 'manual')
-  assert.equal(migrated.regions.global.autoCheckin, true)
-  assert.equal(migrated.regions.global.refreshCredentials, false)
-  // A fresh config gives each region its own defaults.
+  assert.equal(legacy.version, 2)
+  assert.equal(legacy.regions.cn.pool.enabled, true)
+  assert.equal(legacy.regions.cn.pool.creditFloor, 0)
+  assert.equal(legacy.regions.cn.autoCheckin, false)
+  assert.equal('pool' in legacy, false)
+  assert.equal('accounts' in legacy, false)
+
+  // Region-specific values are parsed and stay independent per region.
+  const split = normalizeConfig({
+    regions: {
+      cn: { pool: { enabled: false, creditFloor: 7, mode: 'manual', order: ['a'], selected: ['a'] }, autoCheckin: true, growthRedeem: true },
+      global: { pool: { enabled: true, creditFloor: 3 }, growthRedeem: false },
+    },
+  })
+  assert.equal(split.regions.cn.pool.enabled, false)
+  assert.equal(split.regions.cn.pool.creditFloor, 7)
+  assert.equal(split.regions.cn.pool.mode, 'manual')
+  assert.deepEqual(split.regions.cn.pool.order, ['a'])
+  assert.deepEqual(split.regions.cn.pool.selected, ['a'])
+  assert.equal(split.regions.cn.autoCheckin, true)
+  assert.equal(split.regions.cn.growthRedeem, true)
+  assert.equal(split.regions.cn.growthActivity, false)
+  assert.equal(split.regions.cn.refreshCredentials, true)
+  assert.equal(split.regions.global.pool.enabled, true)
+  assert.equal(split.regions.global.pool.creditFloor, 3)
+  assert.equal(split.regions.global.pool.mode, 'auto')
+  assert.equal(split.regions.global.autoCheckin, false)
+  assert.equal(split.regions.global.growthRedeem, false)
   const fresh = normalizeConfig({})
+  assert.equal(fresh.version, 2)
   assert.equal(fresh.regions.cn.pool.creditFloor, 0)
   assert.equal(fresh.regions.cn.pool.enabled, true)
   assert.equal(fresh.regions.cn.refreshCredentials, true)
-  assert.equal(fresh.regions.cn.growthRedeem, false)
-  // Region-specific values override legacy seeds independently.
-  const split = normalizeConfig({
-    pool: { enabled: true },
-    regions: { cn: { pool: { enabled: false }, autoCheckin: true, growthRedeem: true }, global: { pool: { enabled: true }, growthRedeem: false } },
-  })
-  assert.equal(split.regions.cn.pool.enabled, false)
-  assert.equal(split.regions.global.pool.enabled, true)
-  assert.equal(split.regions.cn.autoCheckin, true)
-  assert.equal(split.regions.global.autoCheckin, false)
-  assert.equal(split.regions.cn.growthRedeem, true)
-  assert.equal(split.regions.global.growthRedeem, false)
 })

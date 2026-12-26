@@ -392,8 +392,6 @@ export async function startGateway(options: GatewayOptions): Promise<GatewayHand
       config.gateway.autoStart = fresh.gateway.autoStart
       config.defaultRegion = fresh.defaultRegion
       config.regions = fresh.regions
-      config.pool = fresh.pool
-      config.accounts = fresh.accounts
       config.request = fresh.request
       config.catalog = fresh.catalog
       for (const region of ['cn', 'global'] as const) {

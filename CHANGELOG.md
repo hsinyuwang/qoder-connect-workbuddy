@@ -1,5 +1,15 @@
 # 更新日志
 
+## 0.3.0
+
+### 破坏性变更
+- 配置升级为 Schema **v2**：移除旧版顶层 `pool` / `accounts` 字段与迁移逻辑；账号池与自动任务开关仅保留在 `regions.<cn|global>` 下（两区各自独立）。
+
+### 重构（工程规范）
+- **分层与抽象**：新增 `src/errors.ts`（统一 `OpError` + `errorPayload`）、`src/constants.ts`（自动化间隔、凭据续期阈值、缓存 TTL、更新器默认值、网关默认端口全部集中）、`src/prompts.ts`（所有模型可见/App-only 工具描述与服务器指令的唯一来源）。
+- **面板模块化**：`src/panel.ts` 拆分为公共门面 + `src/panel/{types,utils,snapshot,set,actions}.ts`，调用方仍从 `src/panel.ts` 导入。
+- **提示词规范统一**：MCP 工具描述统一 `用途 / Cost / Returns / Notes` 模板（中文面板工具为 `用途 / 消耗 / 返回 / 说明`）；`skills/workbuddy/SKILL.md` 与 `commands/*.md` 统一 frontmatter、章节结构、术语与错误码表。
+- **文档与测试**：新增 `docs/ARCHITECTURE.md`、`docs/PROMPT_STYLE.md`；新增 `tests/prompts.test.ts` 校验提示词模板、技能/命令结构与面板门面导出（共 59 个测试）。
 ## 0.2.23
 
 - 同类状态一致性修复（全面审查）：

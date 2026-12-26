@@ -15,6 +15,7 @@ import { activateGrowth } from './growth-acp.ts'
 import { preferredAccountName, type WorkBuddyCredential } from './auth.ts'
 import type { StackLogger, WorkBuddyStack } from './stack.ts'
 import type { WorkBuddyRegion } from './upstream.ts'
+import { AUTOMATION } from './constants.ts'
 
 export type AutomationAction = 'checkin' | 'redeem-growth' | 'activate-today'
 
@@ -38,7 +39,8 @@ export interface SweepOptions {
   activateToday?: boolean
 }
 
-const GAP_MS = 400
+
+const GAP_MS = AUTOMATION.GAP_MS
 
 function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms))
@@ -247,8 +249,8 @@ export function stateKey(action: AutomationAction, region: string, accountId: st
 // Gateway scheduler
 // ---------------------------------------------------------------------------
 
-const AUTOMATION_INTERVAL_MS = 20 * 60_000
-const AUTOMATION_FIRST_RUN_MS = 8_000
+const AUTOMATION_INTERVAL_MS = AUTOMATION.INTERVAL_MS
+const AUTOMATION_FIRST_RUN_MS = AUTOMATION.FIRST_RUN_MS
 
 /**
  * Start the periodic care tasks inside the gateway daemon. The switches live

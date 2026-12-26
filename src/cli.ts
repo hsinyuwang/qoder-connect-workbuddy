@@ -500,10 +500,9 @@ async function cmdDoctor(config: QoderWorkBuddyConfig, flags: Map<string, string
     config: {
       defaultRegion: config.defaultRegion,
       regions: {
-        cn: { enabled: config.regions.cn.enabled, accountId: config.regions.cn.accountId ?? null },
-        global: { enabled: config.regions.global.enabled, accountId: config.regions.global.accountId ?? null },
+        cn: { ...config.regions.cn, accountId: config.regions.cn.accountId ?? null },
+        global: { ...config.regions.global, accountId: config.regions.global.accountId ?? null },
       },
-      pool: config.pool,
       request: config.request,
     },
     stacks: {

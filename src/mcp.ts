@@ -38,6 +38,7 @@ import {
   runPanelAction,
   type PanelContext,
 } from './panel.ts'
+import { PANEL_PROMPTS, REGION_PROMPT, SERVER_INSTRUCTIONS, TOOL_PROMPTS } from './prompts.ts'
 import { readFile } from 'node:fs/promises'
 
 const SERVER_PROTOCOL_VERSION = '2025-06-18'
@@ -115,7 +116,7 @@ export const PANEL_TOOL_NAMES: readonly string[] = [
 
 function panelSnapshotResult(snapshot: Record<string, unknown>): Json {
   return {
-    content: [{ type: 'text', text: `WorkBuddy 设置面板已就绪（${PLUGIN_NAME} v${WORKBUDDY_CONNECT_VERSION}）：账号池、模型、能力、诊断与统计。` }],
+    content: [{ type: 'text', text: PANEL_PROMPTS.snapshotReady(`${PLUGIN_NAME} v${WORKBUDDY_CONNECT_VERSION}`) }],
     structuredContent: snapshot,
   }
 }
@@ -138,12 +139,12 @@ function buildPanelTools(config: QoderWorkBuddyConfig, stacks: Stacks, logger: S
     },
   })
   return [
-    entry('workbuddy_panel_global', 'WorkBuddy 设置', 'global', '在 Qoder 左侧应用入口打开 WorkBuddy 设置面板：账号池、每日签到、模型开关、网关能力、诊断与统计。只读入口，不会改配置、不消耗积分。'),
-    entry('workbuddy_panel_thread', 'WorkBuddy', 'thread', '在会话右侧工作台打开 WorkBuddy 设置面板：账号池、模型开关、网关能力、诊断与统计。只读入口。'),
-    entry('workbuddy_panel_settings', 'WorkBuddy 设置', 'settings', '在 Qoder 设置的配置按钮中打开 WorkBuddy 设置面板。只读入口。'),
+    entry('workbuddy_panel_global', PANEL_PROMPTS.title, 'global', PANEL_PROMPTS.entryGlobal),
+    entry('workbuddy_panel_thread', 'WorkBuddy', 'thread', PANEL_PROMPTS.entryThread),
+    entry('workbuddy_panel_settings', PANEL_PROMPTS.title, 'settings', PANEL_PROMPTS.entrySettings),
     {
       name: 'workbuddy_panel_refresh',
-      description: '重新读取 WorkBuddy 设置面板的快照（配置、账号、积分、模型目录与统计）。只读。',
+      description: PANEL_PROMPTS.refresh,
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       annotations: { readOnlyHint: true },
       passthrough: true,
@@ -154,11 +155,11 @@ function buildPanelTools(config: QoderWorkBuddyConfig, stacks: Stacks, logger: S
     },
     {
       name: 'workbuddy_panel_set',
-      description: '保存设置面板里修改的配置项（白名单键路径，带 revision 并发保护）。',
+      description: PANEL_PROMPTS.set,
       inputSchema: {
         type: 'object',
         properties: {
-          set: { type: 'object', description: 'Object of { "config.path": value } entries, e.g. {"pool.enabled": true}.' },
+          set: { type: 'object', description: 'Object of { "config.path": value } entries, e.g. {"regions.cn.pool.enabled": true}.' },
           expectedRevision: { type: 'string', description: 'Snapshot revision the edit is based on.' },
         },
         required: ['set'],
@@ -177,7 +178,7 @@ function buildPanelTools(config: QoderWorkBuddyConfig, stacks: Stacks, logger: S
     },
     {
       name: 'workbuddy_panel_action',
-      description: '执行设置面板上的操作：签到 / 兑换成长奖励 / 点亮今日活跃 / 测试账号 / 刷新模型目录 / 重新检测账号 / 移除账号 / 清除冷却 / 浏览器登录 / 检查更新 / 一键更新插件。',
+      description: PANEL_PROMPTS.action,
       inputSchema: {
         type: 'object',
         properties: {
@@ -203,7 +204,7 @@ function buildPanelTools(config: QoderWorkBuddyConfig, stacks: Stacks, logger: S
     },
     {
       name: 'workbuddy_panel_key',
-      description: '把本地网关 API Key 交给设置面板，用于「显示 API Key / 复制 API Key」（仅本机设置面板在用户点击时调用；不会出现在模型工具与快照里）。',
+      description: PANEL_PROMPTS.key,
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       passthrough: true,
       _meta: { ui: { visibility: ['app'] } },
@@ -225,13 +226,13 @@ function buildTools(config: QoderWorkBuddyConfig, stacks: Stacks, logger: StackL
   const regionSchema = {
     type: 'string',
     enum: ['cn', 'global', 'auto'],
-    description: 'WorkBuddy region: cn (国内版), global (国际版), or auto (first region with a signed-in account).',
+    description: REGION_PROMPT,
   }
 
   const base: ToolDef[] = [
     {
       name: 'workbuddy_list_models',
-      description: 'List WorkBuddy models available through the signed-in WorkBuddy account(s), with the credit multiplier (积分倍率), context window, image input and tool-call support. Read-only; spends no credits.',
+      description: TOOL_PROMPTS['workbuddy_list_models'],
       inputSchema: {
         type: 'object',
         properties: {
@@ -279,7 +280,7 @@ function buildTools(config: QoderWorkBuddyConfig, stacks: Stacks, logger: StackL
     },
     {
       name: 'workbuddy_ask',
-      description: 'Ask ONE WorkBuddy model (CN or global) a single prompt and return its answer. Consumes WorkBuddy credits (积分) according to the model\'s multiplier; free models cost 0. Use this to delegate a self-contained sub-question to another model or to spend WorkBuddy quota instead of the current model. For agentic work inside Qoder, configure the local OpenAI-compatible gateway as a Qoder custom model instead (see the plugin README).',
+      description: TOOL_PROMPTS['workbuddy_ask'],
       inputSchema: {
         type: 'object',
         properties: {
@@ -313,7 +314,7 @@ function buildTools(config: QoderWorkBuddyConfig, stacks: Stacks, logger: StackL
     },
     {
       name: 'workbuddy_web_search',
-      description: 'Search the web using the signed-in WorkBuddy account. mode=fast (default) returns structured snippets in about a second; mode=agentic returns a synthesized, cited answer (10-60 s, consumes credits).',
+      description: TOOL_PROMPTS['workbuddy_web_search'],
       inputSchema: {
         type: 'object',
         properties: {
@@ -335,7 +336,7 @@ function buildTools(config: QoderWorkBuddyConfig, stacks: Stacks, logger: StackL
     },
     {
       name: 'workbuddy_credits',
-      description: 'Read remaining WorkBuddy credits (积分) for every signed-in account, read-only and free. Shows total remaining, credits expiring within 3 days, and the package breakdown.',
+      description: TOOL_PROMPTS['workbuddy_credits'],
       inputSchema: {
         type: 'object',
         properties: { region: regionSchema },
@@ -347,7 +348,7 @@ function buildTools(config: QoderWorkBuddyConfig, stacks: Stacks, logger: StackL
     },
     {
       name: 'workbuddy_accounts',
-      description: 'List the local WorkBuddy accounts the plugin can use (token-free): id, display name, region/domain, credential owner, whether selected, and credential expiry.',
+      description: TOOL_PROMPTS['workbuddy_accounts'],
       inputSchema: {
         type: 'object',
         properties: { region: regionSchema },
@@ -385,7 +386,7 @@ function buildTools(config: QoderWorkBuddyConfig, stacks: Stacks, logger: StackL
     },
     {
       name: 'workbuddy_use_account',
-      description: 'Choose which WorkBuddy account is used first for a region. Persists the choice in the plugin config. Pass account_id from workbuddy_accounts; omit it (or pass "auto") to return to automatic/pool selection.',
+      description: TOOL_PROMPTS['workbuddy_use_account'],
       inputSchema: {
         type: 'object',
         properties: {
@@ -427,7 +428,7 @@ function buildTools(config: QoderWorkBuddyConfig, stacks: Stacks, logger: StackL
     },
     {
       name: 'workbuddy_generate_image',
-      description: 'Generate an image (or edit an image when images are provided) with a WorkBuddy media model. Returns a 24-hour signed URL and the credits actually charged. Consumes WorkBuddy credits.',
+      description: TOOL_PROMPTS['workbuddy_generate_image'],
       inputSchema: {
         type: 'object',
         properties: {
@@ -453,7 +454,7 @@ function buildTools(config: QoderWorkBuddyConfig, stacks: Stacks, logger: StackL
     },
     {
       name: 'workbuddy_generate_video',
-      description: 'Generate a video with a WorkBuddy media model and wait for it to finish (can take minutes). Returns download URLs and the credits charged. Consumes WorkBuddy credits. Read the WorkBuddy model list for available video ids; omit model to use the first suitable one.',
+      description: TOOL_PROMPTS['workbuddy_generate_video'],
       inputSchema: {
         type: 'object',
         properties: {
@@ -491,7 +492,7 @@ function buildTools(config: QoderWorkBuddyConfig, stacks: Stacks, logger: StackL
     },
     {
       name: 'workbuddy_checkin',
-      description: 'Read the daily check-in (每日签到) status of each signed-in account; with claim=true, claim today\'s reward when not yet claimed. Claiming is a write and adds credits; read-only by default.',
+      description: TOOL_PROMPTS['workbuddy_checkin'],
       inputSchema: {
         type: 'object',
         properties: {
@@ -511,7 +512,7 @@ function buildTools(config: QoderWorkBuddyConfig, stacks: Stacks, logger: StackL
     },
     {
       name: 'workbuddy_benefits',
-      description: 'Read promotional benefits (福利活动) each signed-in account can still claim; with claim=true, claim every active unclaimed benefit one by one. Read-only by default.',
+      description: TOOL_PROMPTS['workbuddy_benefits'],
       inputSchema: {
         type: 'object',
         properties: {
@@ -589,7 +590,7 @@ export function createMcpCore(options?: McpServerOptions): McpCore {
           protocolVersion: typeof params['protocolVersion'] === 'string' ? params['protocolVersion'] : SERVER_PROTOCOL_VERSION,
           capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
   serverInfo: { name: PLUGIN_NAME, version: WORKBUDDY_CONNECT_VERSION },
-          instructions: 'WorkBuddy (CN & global) tools: workbuddy_list_models, workbuddy_ask, workbuddy_credits, workbuddy_web_search, workbuddy_accounts, workbuddy_use_account, workbuddy_generate_image, workbuddy_generate_video, workbuddy_checkin, workbuddy_benefits. Model calls consume WorkBuddy credits. When the host supports MCP Apps UI, the WorkBuddy settings panel (账号/模型/能力/诊断/统计) is also available as app-only tools.',
+          instructions: SERVER_INSTRUCTIONS,
         },
       })
       return

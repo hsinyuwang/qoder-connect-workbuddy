@@ -31,18 +31,9 @@ import {
   type WorkBuddyCredential,
   type WorkBuddyRegion,
 } from './upstream.ts'
+import { OpError } from './errors.ts'
 
-/** A structured operation error that the MCP/CLI layer can render. */
-export class OpError extends Error {
-  readonly code: string
-  readonly status: number
-  constructor(message: string, code: string, status = 500) {
-    super(message)
-    this.name = 'OpError'
-    this.code = code
-    this.status = status
-  }
-}
+export { OpError }
 
 /** Construct the per-region stacks from a loaded config. */
 export function createStacks(

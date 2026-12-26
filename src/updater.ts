@@ -21,15 +21,16 @@ import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { inflateRawSync } from 'node:zlib'
 import { loadConfig, type QoderWorkBuddyConfig } from './config.ts'
+import { UPDATE } from './constants.ts'
 import { ensureGateway, packageRoot, stopGateway } from './daemon.ts'
 import { resolveWorkBuddyHome } from './host-peers.ts'
 import { PLUGIN_NAME, WORKBUDDY_CONNECT_VERSION } from './version.ts'
 
 export type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>
 
-export const DEFAULT_UPDATE_REPO = 'hsinyuwang/qoder-connect-workbuddy'
-export const UPDATE_REPO_ENV = 'QODER_WORKBUDDY_UPDATE_REPO'
-export const UPDATE_DIR_ENV = 'QODER_WORKBUDDY_UPDATE_DIR'
+export const DEFAULT_UPDATE_REPO = UPDATE.DEFAULT_REPO
+export const UPDATE_REPO_ENV = UPDATE.REPO_ENV
+export const UPDATE_DIR_ENV = UPDATE.DIR_ENV
 
 export function updateRepo(): string {
   const fromEnv = (process.env[UPDATE_REPO_ENV] ?? '').trim()
@@ -79,7 +80,7 @@ export async function checkForUpdate(options?: {
   const currentVersion = options?.currentVersion ?? WORKBUDDY_CONNECT_VERSION
   const fetchImpl = options?.fetchImpl ?? fetch
   const repo = options?.repo ?? updateRepo()
-  const timeoutMs = options?.timeoutMs ?? 8_000
+  const timeoutMs = options?.timeoutMs ?? UPDATE.API_TIMEOUT_MS
   const fail = (error: string): UpdateCheckResult => ({ ok: false, currentVersion, hasUpdate: false, error })
   try {
     const response = await fetchImpl(`https://api.github.com/repos/${repo}/releases/latest`, {
@@ -420,7 +421,7 @@ export async function runUpdate(options?: {
   }
   try {
     const targetDir = await resolveInstallTarget(options?.targetDir === undefined ? undefined : { targetDir: options.targetDir })
-    const zip = await downloadReleaseZip(check, options?.fetchImpl ?? fetch, options?.timeoutMs ?? 30_000)
+    const zip = await downloadReleaseZip(check, options?.fetchImpl ?? fetch, options?.timeoutMs ?? UPDATE.DOWNLOAD_TIMEOUT_MS)
     const applied = await applyUpdatePackage(zip, {
       targetDir,
       version: check.latestVersion ?? currentVersion,

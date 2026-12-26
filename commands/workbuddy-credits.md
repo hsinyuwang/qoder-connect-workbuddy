@@ -3,18 +3,27 @@ description: 查看本机 WorkBuddy 账号的剩余积分与每日签到状态�
 argument-hint: [cn|global]
 ---
 
-用户想查看 WorkBuddy 积分情况。参数（如有）：$ARGUMENTS
+# /workbuddy-credits
 
-请执行：
+## 目标
 
-1. 调用 `workbuddy_credits`（如参数给出了区域 cn / global 则带上 `region`），把每个账号的：
-   - 所属区域、账号名称
-   - 剩余积分总计（total）
-   - 3 天内即将到期的积分（expiringSoon）
-   - 套餐数量与主要套餐明细（packages 中 remain > 0 的项，列出名称与剩余）
-   整理成简洁的列表或表格回复用户。没有积分字段时如实说明无法读取。
-2. 再调用 `workbuddy_checkin`（同样带区域，**不要**带 claim），补充每个账号今日是否已签到、
-   连续签到天数、每日可得积分；企业账号会提示没有个人签到，如实说明即可。
-3. 只读操作不会消耗积分；不要调用 `claim=true`，除非用户明确要求领取。
-4. 如果返回错误或没有任何账号，请告诉用户打开 WorkBuddy 设置面板「账号」点击「+ 登录多账号」，或运行
-   `qoder-connect-workbuddy login --region cn`（国际版用 `global`）登录后重试。
+只读展示每个已登录 WorkBuddy 账号的剩余积分与今日签到状态，不执行任何写操作。
+
+## 输入
+
+$ARGUMENTS
+
+## 步骤
+
+1. 调用 `workbuddy_credits`（参数含 `cn` / `global` 时带 `region`），读取每个账号的剩余积分总计、3 天内到期积分与套餐明细（`packages` 中 `remain > 0` 的项）。
+2. 调用 `workbuddy_checkin`（同样带区域，**不要**传 `claim`），补充今日是否已签到、连签天数与每日奖励；企业账号提示无个人签到时如实说明。
+
+## 输出格式
+
+- 按区域分组列出：账号名称、剩余积分、3 天内到期积分、签到状态（今日已签/未签、连签天数）、主要套餐剩余。
+- 没有账号或积分字段不可读时如实说明原因。
+
+## 错误处理
+
+- 不要调用 `claim=true`，除非用户明确要求领取。
+- 无账号或未登录时，提示打开插件设置面板「账号」tab 点击「+ 登录多账号（浏览器 OAuth）」，或运行 `qoder-connect-workbuddy login --region cn|global`。

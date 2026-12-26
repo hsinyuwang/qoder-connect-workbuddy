@@ -226,7 +226,7 @@ WorkBuddy
 
 ```jsonc
 {
-  "version": 1,
+  "version": 2,
   "gateway": {
     "host": "127.0.0.1",          // 仅回环；改动需重启网关
     "port": 17890,                 // 改动需重启网关并同步修改 Qoder Base URL
@@ -267,7 +267,7 @@ WorkBuddy
 }
 ```
 
-> 兼容旧配置：顶层单份 `pool` / `accounts` 字段仍可读取；首次加载时会将其中的开关值复制给国内版与国际版作为初始值，之后两区各存各的（`regions.<region>.pool` / `autoCheckin` / `growthRedeem` / `growthActivity` / `refreshCredentials`），修改一个区域不会影响另一个。
+> 配置 Schema v2（v0.3.0 起）：账号池与自动任务开关全部位于 `regions.<cn|global>` 下（`pool` / `autoCheckin` / `growthRedeem` / `growthActivity` / `refreshCredentials`），两区各自独立；不再读取旧版顶层 `pool` / `accounts` 字段。
 
 配置热生效：`gateway.apiKey`、`defaultRegion`、`regions.*`（开关/指定账号/启用模型/图片开关/上下文预算/区域账号池与自动任务）在网关下一次请求或轮询即生效；
 `gateway.port/host` 需修改 config.json 并 `stop` 后 `start`；`request.*` 在面板保存后标注「重启网关后生效」。
@@ -313,7 +313,7 @@ WorkBuddy
 ```bash
 node scripts/build.mjs          # src/*.ts → lib/*.js（零依赖：Node 内置 stripTypeScriptTypes）
 node scripts/build.mjs --check  # 校验 lib/ 与 src/ 同步
-node scripts/run-tests.mjs      # 56 个测试（config / gateway / MCP / panel / ops / plugin-login / usage-stats / updater / catalog-cache；全部使用假上游且与真实凭据隔离）
+node scripts/run-tests.mjs      # 59 个测试（config / gateway / MCP / panel / ops / plugin-login / usage-stats / updater / catalog-cache / prompts；全部使用假上游且与真实凭据隔离）
 node scripts/check-pii.mjs      # 隐私扫描（发布门禁）
 ```
 
@@ -328,7 +328,8 @@ node scripts/check-pii.mjs      # 隐私扫描（发布门禁）
   hooks/hooks.json            SessionStart → session-start.mjs（确保网关在运行）
   bin/                        qoder-connect-workbuddy.mjs 启动器
   templates/panel.html        设置面板页面（应用型插件 UI，内联 CSS/JS，零外部资源）
-  src/                        TypeScript 源码（移植模块 + 新写模块）
+  src/                        TypeScript 源码（分层模块；panel/ 为面板子模块）
+  docs/                       架构说明（ARCHITECTURE.md）与提示词规范（PROMPT_STYLE.md）
   lib/                        构建产物（ESM JS，零外部依赖）
   tests/                      测试
   scripts/                    构建 / 测试 / 隐私扫描
@@ -361,7 +362,7 @@ node scripts/check-pii.mjs      # 隐私扫描（发布门禁）
 
 仓库内置两个工作流（`.github/workflows/`）：
 
-- **CI**（`ci.yml`）：push 到 `main` / PR 时跑 `build --check`、56 个测试、隐私扫描与插件校验。
+- **CI**（`ci.yml`）：push 到 `main` / PR 时跑 `build --check`、59 个测试、隐私扫描与插件校验。
 - **Release**（`release.yml`）：
   - 推送 `v*` tag → 校验三处版本号一致且 tag 等于 `v<version>`，构建、测试、打包
     `qoder-connect-workbuddy-<version>.zip` 与 `SHA256SUMS`，用 `CHANGELOG.md` 对应版本段落

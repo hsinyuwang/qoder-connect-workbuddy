@@ -3,18 +3,28 @@ description: 把任务交给 WorkBuddy（国内版/国际版）模型处理并�
 argument-hint: <要交给 WorkBuddy 的任务>
 ---
 
-用户希望用 WorkBuddy（本机已登录账号）完成下面的请求：
+# /workbuddy
+
+## 目标
+
+把用户请求交给本机已登录的 WorkBuddy 模型完成一次自包含问答，并如实转述结果与消耗。
+
+## 输入
 
 $ARGUMENTS
 
-请按 `workbuddy` 技能执行：
+## 步骤
 
-1. 先调用 `workbuddy_list_models` 查看当前可用模型与积分倍率（credit_multiplier）。
-2. 从用户请求的语气判断任务难度：简单任务选免费（倍率 0）或最低倍率模型；复杂推理选更强模型。
-   如果用户点名了模型（如 GLM-5.3、DeepSeek、GPT），按名称匹配对应的模型 id。
-3. 调用 `workbuddy_ask`，把必要的上下文与期望输出格式完整写入 `prompt`（如用户提供了图片路径，
-   放进 `images`）。一次调用即可；不要在无工具的单轮问答里要求它执行命令或改文件。
-4. 把返回的 `content` 整理后回复用户，并注明所用模型；如果返回了 `credits_consumed` 或
-   `usage.credit`，一并说明消耗的积分。
-5. 若工具返回错误（未登录、额度不足、模型忙碌、套餐不支持等），如实告知原因与建议操作，
-   不要编造结果。
+1. 调用 `workbuddy_list_models`，确认可用模型、`credit_multiplier` 与能力。
+2. 根据任务难度选模型：简单任务用免费（倍率 0）或最低倍率模型；复杂推理选更强模型；用户点名模型时按名称匹配 id。
+3. 调用 `workbuddy_ask`，把上下文与期望输出格式完整写进 `prompt`；用户提供图片路径时放入 `images`。
+4. 整理返回的 `content` 回复用户，注明所用模型；如返回 `credits_consumed` 或 `usage.credit` 一并说明。
+
+## 输出格式
+
+- 直接给出任务结果；末尾用一行注明：`模型：<name or id> · 消耗：<credits_consumed> 积分`（字段缺失时省略消耗）。
+
+## 错误处理
+
+- 遇到 `not_signed_in` / `pool_exhausted` / `model_busy` / `model_tier` / `channel_reject`，按 `workbuddy` 技能的错误处理表如实告知原因与建议，不编造结果。
+- 不要在无工具的单轮问答里要求模型执行命令或读写本地文件。
