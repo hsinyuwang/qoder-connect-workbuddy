@@ -444,6 +444,20 @@ export class WorkBuddyStack {
     await clearAccountProbes(this.region)
   }
 
+  /**
+   * Record today's check-in state for an account without touching its cooldown
+   * outcome (used by manual / automatic check-in so 「今日 x/y 已签」 follows it).
+   */
+  async recordCheckinStatus(accountId: string, status: 'checked-in' | 'not-checked-in'): Promise<void> {
+    const now = Date.now()
+    const existing = this.probes.get(accountId)
+    const next = existing !== undefined
+      ? { ...existing, status, statusAtMs: now }
+      : { outcome: 'ok' as const, atMs: now, status, statusAtMs: now }
+    this.probes.set(accountId, next)
+    await recordAccountProbe(this.region, { accountId, ...next })
+  }
+
   /** Drop cached credit readings (used after a panel save/probe). */
   invalidateCredits(): void {
     this.credits.clear()

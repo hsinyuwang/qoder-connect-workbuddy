@@ -107,9 +107,11 @@ export async function runSweep(
           try {
             const status = await stack.client.fetchCheckinStatus(credential)
             if (status.todayCheckedIn) {
+              await stack.recordCheckinStatus(account.id, 'checked-in')
               entries.push({ region, accountId: account.id, accountName: name, action: 'checkin', ok: true, status: 'already-checked-in' })
             } else {
               const claim = await stack.client.claimDailyCheckin(credential)
+              await stack.recordCheckinStatus(account.id, 'checked-in')
               entries.push({ region, accountId: account.id, accountName: name, action: 'checkin', ok: true, status: 'claimed', credit: claim.credit })
             }
           } catch (error: unknown) {

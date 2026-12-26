@@ -207,6 +207,16 @@ test('runPanelAction: probe, checkin, redeem, activate, refresh-catalog, rescan,
     assert.equal(checkin.ok, true)
     assert.equal((checkin.entries?.[0] as Record<string, unknown>)['status'], 'claimed')
     assert.equal((checkin.entries?.[0] as Record<string, unknown>)['credit'], 10)
+    // 签到成功后立即写回今日签到状态，面板「今日 x/y 已签」随之更新（不依赖手动测试/重新检测）。
+    const checkinCn = (checkin.snapshot?.['regions'] as Record<string, Record<string, unknown>>)['cn']!
+    const checkinAccount = (checkinCn['accounts'] as Array<Record<string, unknown>>).find(account => account['id'] === 'acc1')!
+    const checkinProbe = checkinAccount['probe'] as Record<string, unknown>
+    assert.equal(checkinProbe['status'], 'checked-in')
+    assert.equal(
+      new Date(checkinProbe['statusAtMs'] as number).toDateString(),
+      new Date(checkin.snapshot?.['nowMs'] as number).toDateString(),
+    )
+    assert.ok((checkinProbe['atMs'] as number) > 0)
 
     const redeem = await runPanelAction(fx.ctx, 'redeem-growth', { region: 'cn', accountIds: ['acc1'] })
     assert.equal(redeem.ok, true)
