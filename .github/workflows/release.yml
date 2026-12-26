@@ -72,7 +72,7 @@ jobs:
           ZIP="dist/qoder-connect-workbuddy-${VERSION}.zip"
           zip -r "$ZIP" \
             .qoder-plugin .mcp.json skills commands hooks lib templates bin \
-            README.md CHANGELOG.md LICENSE THIRD_PARTY_NOTICES.md \
+            README.md CHANGELOG.md LICENSE THIRD_PARTY_NOTICES.md docs \
             -x "**/.DS_Store" "**/__MACOSX/*" "**/*.log" "**/*.pid"
           python3 scripts/validate_qoder_plugin.py .
           python3 scripts/validate_qoder_plugin.py "$ZIP"
