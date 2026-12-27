@@ -212,12 +212,11 @@ test('MCP core with MCP Apps UI capability: panel tools, ui resource and panel c
     assert.equal(keyResult.structuredContent.baseUrl, 'http://127.0.0.1:17890/v1')
 
     await core.handleMessage({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'workbuddy_panel_set', arguments: { set: { 'regions.cn.autoCheckin': true, 'regions.cn.pool.mode': 'manual' }, expectedRevision: rev } } })
-    const setResult = last().result as { structuredContent: { changed: string[]; needsRestart: string[]; snapshot: { config: { regions: { cn: { autoCheckin: boolean; pool: { mode: string } }; global: { autoCheckin: boolean; pool: { mode: string } } } } } } }
+    const setResult = last().result as { structuredContent: { changed: string[]; needsRestart: string[]; snapshot: { config: { regions: Record<string, { autoCheckin: boolean; pool: { mode: string } }> } } } }
     assert.deepEqual(setResult.structuredContent.changed.sort(), ['regions.cn.autoCheckin', 'regions.cn.pool.mode'])
     assert.equal(setResult.structuredContent.snapshot.config.regions.cn.autoCheckin, true)
     assert.equal(setResult.structuredContent.snapshot.config.regions.cn.pool.mode, 'manual')
-    assert.equal(setResult.structuredContent.snapshot.config.regions.global.pool.mode, 'auto')
-    assert.equal(setResult.structuredContent.snapshot.config.regions.global.autoCheckin, false)
+    assert.equal('global' in setResult.structuredContent.snapshot.config.regions, false)
 
     await core.handleMessage({ jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'workbuddy_panel_set', arguments: { set: { 'regions.cn.autoCheckin': false }, expectedRevision: rev } } })
     const conflict = last().result as { isError: boolean; content: Array<{ text: string }> }

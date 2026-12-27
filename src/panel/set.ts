@@ -29,8 +29,8 @@ function asStringArray(value: unknown, key: string, allowNull: boolean): string[
 
 function normalizeRegionTouched(value: unknown, key: string): WorkBuddyRegion {
   const region = typeof value === 'string' ? value.trim() : ''
-  if (region === 'cn' || region === 'global') return region
-  throw new OpError(`${key}: region must be cn or global`, 'invalid_args', 400)
+  if (region === 'cn') return region
+  throw new OpError(`${key}: only the single CN region is supported`, 'invalid_args', 400)
 }
 
 /**
@@ -60,12 +60,6 @@ export async function applyPanelSet(
     if (parts[0] === 'gateway' && parts.length === 2 && (parts[1] === 'autoStart')) {
       if (typeof value !== 'boolean') throw new OpError(`${key} must be a boolean`, 'invalid_args', 400)
       next.gateway.autoStart = value
-      pushChanged(key)
-      continue
-    }
-    if (key === 'defaultRegion') {
-      if (value !== 'auto' && value !== 'cn' && value !== 'global') throw new OpError(`${key} must be auto | cn | global`, 'invalid_args', 400)
-      next.defaultRegion = value
       pushChanged(key)
       continue
     }

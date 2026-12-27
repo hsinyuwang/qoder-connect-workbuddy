@@ -41,7 +41,7 @@ export function panelPrompt(spec: ToolPromptSpec): string {
   return parts.join('\n')
 }
 
-export const REGION_PROMPT = 'WorkBuddy region: cn (国内版), global (国际版), or auto (first region with a signed-in account).'
+export const REGION_PROMPT = 'Optional compatibility parameter; omit it in this single-region build.'
 
 export const TOOL_PROMPTS: Readonly<Record<string, string>> = {
   workbuddy_list_models: toolPrompt({
@@ -51,7 +51,7 @@ export const TOOL_PROMPTS: Readonly<Record<string, string>> = {
     notes: 'Call this before workbuddy_ask and prefer a 0-multiplier free model or the cheapest suitable one.',
   }),
   workbuddy_ask: toolPrompt({
-    summary: 'Ask ONE WorkBuddy model (CN or global) a single self-contained prompt and return its answer. Use it to delegate a self-contained sub-question or spend WorkBuddy quota instead of the current model.',
+    summary: 'Ask ONE WorkBuddy model a single self-contained prompt and return its answer. Use it to delegate a self-contained sub-question or spend WorkBuddy quota instead of the current model.',
     cost: 'WorkBuddy credits according to the model multiplier; free models cost 0.',
     returns: 'content, optional reasoning_content, usage, credits_consumed and the serving account.',
     notes: 'Single-turn without tools: include all context and the expected output format in the prompt. For agentic file/command work, configure the local gateway as a Qoder custom model instead.',
@@ -72,10 +72,10 @@ export const TOOL_PROMPTS: Readonly<Record<string, string>> = {
     summary: 'List the local WorkBuddy accounts the plugin can use (token-free): id, display name, region/domain, credential owner, selection state and expiry.',
     cost: 'free (read-only).',
     returns: 'accounts[] without access/refresh tokens.',
-    notes: 'Use workbuddy_use_account to switch the preferred account for a region.',
+    notes: 'Use workbuddy_use_account to switch the preferred account.',
   }),
   workbuddy_use_account: toolPrompt({
-    summary: 'Choose which WorkBuddy account is preferred first for a region and persist the choice in the plugin config.',
+    summary: 'Choose which WorkBuddy account is preferred first and persist the choice in the plugin config.',
     cost: 'free (config write only).',
     returns: 'the updated selection.',
     notes: 'Pass account_id from workbuddy_accounts (or a unique prefix); pass "auto" / omit to restore automatic pool selection. The gateway re-reads config on the next request.',
@@ -153,4 +153,4 @@ export const PANEL_PROMPTS = {
   snapshotReady: (version: string): string => `WorkBuddy 设置面板已就绪（${version}）：账号 / 接入 / 能力 / 诊断 / 统计 / 更新。`,
 } as const
 
-export const SERVER_INSTRUCTIONS = 'WorkBuddy (CN & global) tools: workbuddy_list_models, workbuddy_ask, workbuddy_credits, workbuddy_accounts, workbuddy_use_account, workbuddy_web_search, workbuddy_generate_image, workbuddy_generate_video, workbuddy_checkin, workbuddy_benefits. Model calls consume WorkBuddy credits. When the host supports MCP Apps UI, the WorkBuddy settings panel (账号 / 接入 / 能力 / 诊断 / 统计 / 更新) is available as app-only tools.'
+export const SERVER_INSTRUCTIONS = 'WorkBuddy tools: workbuddy_list_models, workbuddy_ask, workbuddy_credits, workbuddy_accounts, workbuddy_use_account, workbuddy_web_search, workbuddy_generate_image, workbuddy_generate_video, workbuddy_checkin, workbuddy_benefits. Model calls consume WorkBuddy credits. When the host supports MCP Apps UI, the WorkBuddy settings panel (账号 / 接入 / 能力 / 诊断 / 统计 / 更新) is available as app-only tools.'

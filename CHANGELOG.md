@@ -1,5 +1,15 @@
 # 更新日志
 
+## 0.4.0
+
+### 破坏性变更
+- **仅保留 WorkBuddy 网关（CN），移除国际版（global）**：
+  - 配置升级为 Schema **v3**：删除 `defaultRegion` 与 `regions.global`，仅保留 `regions.cn`（`pool` / `autoCheckin` / `growthRedeem` / `growthActivity` / `refreshCredentials`）；
+  - 网关 `/v1/models`、`/v1/chat/completions`、`/health`、`/stats` 只服务单一区域；模型 id 不再带 `global/` 前缀；拒收 `global/...` 模型（404）；
+  - MCP 工具/CLI/面板移除区域切换与 `--region` 参数说明，登录/账号/签到/兑换/点亮/探测/配置保存全部固定为单一区域；
+  - 面板移除顶部 国内版/国际版 切换与能力 tab 的区域设置，所有文案不再体现国内版/国际版；
+  - 技能、斜杠命令、提示词、README、架构/提示词规范文档同步为单区域表述；
+  - 测试同步为单区域断言（59 个测试通过）。
 ## 0.3.0
 
 ### 破坏性变更

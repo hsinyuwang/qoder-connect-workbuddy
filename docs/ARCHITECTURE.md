@@ -1,4 +1,4 @@
-# 架构说明（v0.3.0 重构后）
+# 架构说明（v0.4.0：单区域版本）
 
 ## 分层
 
@@ -49,17 +49,16 @@ Qoder CN / Qoder Desktop / CLI
 - **错误**：统一抛/返 `OpError(message, code, status)`（`src/errors.ts`）；MCP/HTTP 传输层映射 `code`，不要靠匹配错误消息文本。
 - **常量**：新增超时、TTL、间隔等行为常数放到 `src/constants.ts`，禁止散落魔法数。
 - **持久化文件**：`~/.qoder-connect-workbuddy/` 下每个文件单一职责（配置、vault、探测、统计、目录缓存、自动化状态），跨进程修改必须用 `withFileLock` + `writeFileAtomic`，绝不写入明文令牌。
-- **配置 Schema v2**：`version: 2`，池与自动任务开关全部按区域存放在 `regions.<cn|global>`（`pool`、`autoCheckin`、`growthRedeem`、`growthActivity`、`refreshCredentials`）。旧的顶层 `pool` / `accounts` 字段不再读取，也不再提供迁移。
+- **配置 Schema v3**：`version: 3`，仅支持单个 CN 网关区域；池与自动任务开关位于 `regions.cn`（`pool`、`autoCheckin`、`growthRedeem`、`growthActivity`、`refreshCredentials`）。`defaultRegion`、`regions.global` 与旧顶层 `pool` / `accounts` 不再读取。
 - **提示词**：所有面向模型的文案集中在 `src/prompts.ts`；技能与斜杠命令遵循 `docs/PROMPT_STYLE.md`。
 - **测试**：`tests/*.test.ts`（`node:test`），使用假上游/假凭据库，并在隔离家目录运行；新增行为必须带回归测试。
 
-## 配置（config.json v2）
+## 配置（config.json v3）
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "gateway": { "host": "127.0.0.1", "port": 17890, "apiKey": "wbw-…", "autoStart": true },
-  "defaultRegion": "auto",
   "regions": {
     "cn": {
       "enabled": true,
@@ -68,8 +67,7 @@ Qoder CN / Qoder Desktop / CLI
       "growthRedeem": false,
       "growthActivity": false,
       "refreshCredentials": true
-    },
-    "global": { "enabled": true, "pool": { "enabled": true, "creditFloor": 0, "mode": "auto" }, "autoCheckin": false, "growthRedeem": false, "growthActivity": false, "refreshCredentials": true }
+    }
   },
   "request": { "keepPromptLast": false, "channelPerturbation": "failure", "usageIdentity": false, "sessionTitleModel": false },
   "catalog": { "ttlMs": 600000 }

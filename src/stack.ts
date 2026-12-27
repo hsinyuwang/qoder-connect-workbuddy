@@ -118,7 +118,7 @@ export class WorkBuddyNoAccountError extends Error {
   readonly code = 'WORKBUDDY_NO_ACCOUNT'
   readonly region: WorkBuddyRegion
   constructor(region: WorkBuddyRegion, detail?: string) {
-    super(detail ?? `no WorkBuddy account is signed in for the ${region === 'cn' ? '国内版' : '国际版'} region. Run: qoder-connect-workbuddy login --region ${region} (or use the WorkBuddy panel → 账号 → + 登录多账号)`)
+    super(detail ?? 'no WorkBuddy account is signed in. Run: qoder-connect-workbuddy login (or use the WorkBuddy panel → 账号 → + 登录多账号)')
     this.name = 'WorkBuddyNoAccountError'
     this.region = region
   }

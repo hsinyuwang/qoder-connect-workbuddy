@@ -32,28 +32,27 @@ test('defaultModelFor prefers deepseek-v4.1-flash, then a free model, then the f
   assert.equal(defaultModelFor(stacks.cn), 'deepseek-v4.1-flash')
 })
 
-test('checkin supports both regions (global accounts can claim the daily check-in too)', async () => {
+test('checkin writes today status back after read-only and claim', async () => {
   const home = await withTempHome()
   try {
     const config = makeConfig()
-    const globalStore = new FakeStore([{ choice: fakeChoice('gacc', { selected: true }), credential: fakeCredential('gacc') }])
-    const globalClient = new FakeClient()
+    const cnStore = new FakeStore([{ choice: fakeChoice('acc-checkin', { selected: true }), credential: fakeCredential('acc-checkin') }])
+    const cnClient = new FakeClient()
     const stacks = createStacks(config, logger, {
-      cn: { store: new FakeStore([]) as never, client: new FakeClient() as never, catalog: catalogOf('cn') },
-      global: { store: globalStore as never, client: globalClient as never, catalog: catalogOf('global') },
+      cn: { store: cnStore as never, client: cnClient as never, catalog: catalogOf('cn') },
     })
-    const readOnly = await checkin(config, stacks, { region: 'global' })
+    const readOnly = await checkin(config, stacks, {})
     assert.equal(readOnly.length, 1)
     assert.equal(readOnly[0]?.error, undefined)
     assert.equal((readOnly[0]?.status as { todayCheckedIn?: boolean } | undefined)?.todayCheckedIn, false)
     // Read-only CLI/MCP checkin also writes today's check-in state for the panel.
-    const probeAfterRead = (await readAccountProbes())?.regions.global.find(probe => probe.accountId === 'gacc')
+    const probeAfterRead = (await readAccountProbes())?.regions.cn.find(probe => probe.accountId === 'acc-checkin')
     assert.equal(probeAfterRead?.status, 'not-checked-in')
     assert.ok((probeAfterRead?.statusAtMs ?? 0) > 0)
-    const claimed = await checkin(config, stacks, { region: 'global', claim: true })
+    const claimed = await checkin(config, stacks, { claim: true })
     assert.equal(claimed[0]?.claim?.['credit'], 10)
     assert.equal(claimed[0]?.error, undefined)
-    const probeAfterClaim = (await readAccountProbes())?.regions.global.find(probe => probe.accountId === 'gacc')
+    const probeAfterClaim = (await readAccountProbes())?.regions.cn.find(probe => probe.accountId === 'acc-checkin')
     assert.equal(probeAfterClaim?.status, 'checked-in')
   } finally {
     home.restore()
@@ -62,12 +61,11 @@ test('checkin supports both regions (global accounts can claim the daily check-i
 })
 
 test('stripRegionPrefix and normalizeRegion', () => {
-  assert.deepEqual(stripRegionPrefix('global/gpt-5.6-sol'), { region: 'global', upstreamId: 'gpt-5.6-sol' })
   assert.deepEqual(stripRegionPrefix('cn/glm-5.3'), { region: 'cn', upstreamId: 'glm-5.3' })
   assert.deepEqual(stripRegionPrefix('glm-5.3'), { upstreamId: 'glm-5.3' })
   assert.equal(normalizeRegion('CN'), 'cn')
-  assert.equal(normalizeRegion('global'), 'global')
   assert.equal(normalizeRegion('auto'), undefined)
+  assert.throws(() => normalizeRegion('global'), OpError)
   assert.throws(() => normalizeRegion('mars'), OpError)
 })
 

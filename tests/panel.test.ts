@@ -113,20 +113,9 @@ test('applyPanelSet validates, persists, hot-applies and guards revisions', asyn
     assert.equal(fx.config.regions.cn.growthRedeem, true)
     assert.equal(fx.config.regions.cn.growthActivity, true)
     assert.equal(fx.config.regions.cn.refreshCredentials, false)
-    // 国内版 changes must NOT leak into 国际版: the other region keeps its own values.
-    assert.equal(fx.config.regions.global.pool.creditFloor, 0)
-    assert.equal(fx.config.regions.global.pool.mode, 'auto')
-    assert.equal(fx.config.regions.global.autoCheckin, false)
-    assert.equal(fx.config.regions.global.growthRedeem, false)
-    assert.equal(fx.config.regions.global.growthActivity, false)
-    assert.equal(fx.config.regions.global.refreshCredentials, true)
-    // Changing 国际版 does not touch 国内版 either.
-    const globalSet = await applyPanelSet(fx.ctx, { 'regions.global.pool.creditFloor': 9, 'regions.global.growthRedeem': true }, result.snapshot['revision'] as string)
-    assert.equal(fx.config.regions.global.pool.creditFloor, 9)
-    assert.equal(fx.config.regions.global.growthRedeem, true)
-    assert.equal(fx.config.regions.cn.pool.creditFloor, 5)
-    assert.equal(fx.config.regions.cn.growthRedeem, true)
-    const snapAfterGlobal = globalSet.snapshot
+    // Single-region build: there is no global region anymore.
+    assert.equal('global' in fx.config.regions, false)
+    const snapAfterGlobal = result.snapshot
     assert.deepEqual(fx.stacks.cn.models().map(model => model.id), ['fast-model'])
     assert.equal(fx.stacks.cn.imageInputAllowed('fast-model'), true)
     assert.equal(fx.stacks.cn.imageInputAllowed('deepseek-v4.1-flash'), false)
@@ -139,9 +128,6 @@ test('applyPanelSet validates, persists, hot-applies and guards revisions', asyn
     assert.equal(onDisk.regions.cn.pool.mode, 'manual')
     assert.deepEqual(onDisk.regions.cn.pool.selected, ['acc2'])
     assert.equal(onDisk.regions.cn.autoCheckin, true)
-    assert.equal(onDisk.regions.global.pool.creditFloor, 9)
-    assert.equal(onDisk.regions.global.growthRedeem, true)
-    assert.equal(onDisk.regions.global.autoCheckin, false)
     assert.equal(onDisk.request.keepPromptLast, true)
     assert.equal(onDisk.gateway.autoStart, false)
     assert.deepEqual(onDisk.regions.cn.enabledModelIds, ['fast-model'])
@@ -176,7 +162,8 @@ test('applyPanelSet validates, persists, hot-applies and guards revisions', asyn
     await assert.rejects(() => applyPanelSet(fx.ctx, { 'gateway.port': 9999 }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
     await assert.rejects(() => applyPanelSet(fx.ctx, { 'regions.cn.pool.creditFloor': -1 }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
     await assert.rejects(() => applyPanelSet(fx.ctx, { 'regions.cn.pool.mode': 'random' }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
-    await assert.rejects(() => applyPanelSet(fx.ctx, { 'regions.global.autoCheckin': 'yes' }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
+    await assert.rejects(() => applyPanelSet(fx.ctx, { 'regions.cn.autoCheckin': 'yes' }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
+    await assert.rejects(() => applyPanelSet(fx.ctx, { 'regions.global.autoCheckin': true }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
     await assert.rejects(() => applyPanelSet(fx.ctx, { 'pool.enabled': false }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
     await assert.rejects(() => applyPanelSet(fx.ctx, { 'request.channelPerturbation': 'maybe' }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
     await assert.rejects(() => applyPanelSet(fx.ctx, { 'regions.mars.enabled': true }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
@@ -303,12 +290,10 @@ test('probe-store persists concurrent upserts and tolerates a corrupt file', asy
     await Promise.all([
       recordAccountProbe('cn', { accountId: 'acc1', outcome: 'ok', atMs: 1000, status: 'checked-in' }),
       recordAccountProbe('cn', { accountId: 'acc2', outcome: 'failed', atMs: 2000, message: 'boom' }),
-      recordAccountProbe('global', { accountId: 'gacc', outcome: 'ok', atMs: 3000 }),
     ])
     const stored = await readAccountProbes()
     assert.ok(stored !== undefined)
     assert.deepEqual(stored.regions.cn.map(probe => probe.accountId).sort(), ['acc1', 'acc2'])
-    assert.equal(stored.regions.global.length, 1)
 
     await recordAccountProbe('cn', { accountId: 'acc1', outcome: 'rate-limited', atMs: 4000 })
     const updated = await readAccountProbes()
@@ -374,11 +359,13 @@ test('panel tabs do not duplicate the same settings (each control has one home)'
     assert.equal(buildCapPatch.includes(key), false, `能力 patch must not carry ${key}`)
   }
   // 能力 tab still owns its own fields.
-  for (const key of ['gateway.autoStart', 'defaultRegion', 'regions.cn.enabled', 'regions.global.enabled', 'request.keepPromptLast', 'request.channelPerturbation', 'request.wireProfile', 'request.usageIdentity', 'request.sessionTitleModel']) {
+  for (const key of ['gateway.autoStart', 'request.keepPromptLast', 'request.channelPerturbation', 'request.wireProfile', 'request.usageIdentity', 'request.sessionTitleModel']) {
     assert.ok(capabilities.includes(key), `能力 tab should own ${key}`)
   }
-  // Daily check-in is a mainland-only feature; its switch/button only render for region === 'cn'.
-  assert.ok(accounts.includes("region === 'cn'"))
+  // Single-region UI: no region switcher and no 国内版/国际版 wording.
+  assert.equal(html.includes('国际版'), false)
+  assert.equal(html.includes('国内版'), false)
+  assert.equal(html.includes('region-tabs'), false)
   // Pool membership / manual order are read & written per region as well.
   assert.ok(functionBody(html, 'selectedAccountIds').includes('regionCfg.pool'))
   assert.ok(html.includes("['regions.' + S.region + '.pool.selected']"))
@@ -438,7 +425,6 @@ test('probe results persist across fresh snapshots / region switches; clear-cool
     // result must still be present for 国内版 and must not leak into 国际版.
     const freshStacks = createStacks(fx.config, logger, {
       cn: { store: new FakeStore([{ choice: fakeChoice('acc1', { selected: true }), credential: fakeCredential('acc1') }]) as never, client: new FakeClient() as never, catalog: catalogOf('cn') },
-      global: { store: new FakeStore([]) as never, client: new FakeClient() as never, catalog: catalogOf('global') },
     })
     const snap = await buildSnapshot({ config: fx.config, stacks: freshStacks })
     const regions = snap['regions'] as Record<string, Record<string, unknown>>
@@ -446,7 +432,7 @@ test('probe results persist across fresh snapshots / region switches; clear-cool
     const cnProbe = cnAccount['probe'] as Record<string, unknown>
     assert.equal(cnProbe['outcome'], 'ok')
     assert.equal(cnProbe['status'], 'not-checked-in')
-    assert.equal((regions['global']!['probes'] as unknown[]).length, 0)
+    assert.equal('global' in regions, false)
 
     // 清除冷却 also clears the persisted panel probe records.
     const cleared = await runPanelAction(fx.ctx, 'clear-cooldowns', { region: 'cn' })

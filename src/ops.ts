@@ -35,80 +35,67 @@ import { OpError } from './errors.ts'
 
 export { OpError }
 
-/** Construct the per-region stacks from a loaded config. */
+/** Construct the single-region runtime stack from a loaded config. */
 export function createStacks(
   config: QoderWorkBuddyConfig,
   logger: StackLogger,
   overrides?: Partial<Record<WorkBuddyRegion, Partial<ConstructorParameters<typeof WorkBuddyStack>[0]>>>,
-): Record<WorkBuddyRegion, WorkBuddyStack> {
-  const make = (region: WorkBuddyRegion): WorkBuddyStack => new WorkBuddyStack({
-    region,
+): Stacks {
+  const make = (): WorkBuddyStack => new WorkBuddyStack({
+    region: 'cn',
     logger,
     request: config.request,
-    earlyRefreshEnabled: () => config.regions[region].refreshCredentials !== false,
-    regionConfig: config.regions[region],
+    earlyRefreshEnabled: () => config.regions.cn.refreshCredentials !== false,
+    regionConfig: config.regions.cn,
     catalogTtlMs: config.catalog.ttlMs,
-    ...overrides?.[region],
+    ...overrides?.cn,
   })
-  return { cn: make('cn'), global: make('global') }
+  return { cn: make() }
 }
 
 /** Side table: which config document produced a stacks object. */
 const configByStacks = new WeakMap<object, QoderWorkBuddyConfig>()
 
-/** Regions in the order the CLI / MCP tools inspect them. */
-export const REGIONS: readonly WorkBuddyRegion[] = ['cn', 'global']
+/** Supported regions (single-region build: CN only). */
+export const REGIONS: readonly WorkBuddyRegion[] = ['cn']
 
-export type Stacks = Record<WorkBuddyRegion, WorkBuddyStack>
+export type Stacks = { cn: WorkBuddyStack }
 
 function logSink(logger?: StackLogger): StackLogger {
   return logger ?? { warn: () => undefined, error: () => undefined }
 }
 
-/**
- * Pick the region stack for a call with an optional explicit region.
- * `auto`: first enabled region that has an account (CN first), or the caller's
- * model-prefix override.
- */
+/** Pick the single runtime stack; optional region is validated for compatibility. */
 export async function pickStack(
   config: QoderWorkBuddyConfig,
   stacks: Stacks,
   region?: string,
-  model?: string,
+  _model?: string,
 ): Promise<WorkBuddyStack> {
-  const forced = normalizeRegion(region)
-  if (forced !== undefined) {
-    if (config.regions[forced].enabled === false) throw new OpError(`region ${forced} is disabled in the plugin config`, 'region_disabled', 400)
-    return stacks[forced]
+  if (region !== undefined) normalizeRegion(region)
+  if (config.regions.cn.enabled === false) throw new OpError('the WorkBuddy region is disabled in the plugin config', 'region_disabled', 400)
+  let accountCount = 0
+  try {
+    accountCount = (await stacks.cn.accounts()).length
+  } catch {
+    accountCount = 0
   }
-  if (model !== undefined && model.startsWith('global/')) return stacks.global
-  if (model !== undefined && model.startsWith('cn/')) return stacks.cn
-  if (config.defaultRegion !== 'auto') {
-    if (config.regions[config.defaultRegion].enabled !== false) return stacks[config.defaultRegion]
+  if (accountCount === 0 && (region === undefined || region === '' || region === 'auto')) {
+    throw new OpError('no signed-in WorkBuddy account is available', 'not_signed_in', 401)
   }
-  for (const candidate of REGIONS) {
-    if (config.regions[candidate].enabled === false) continue
-    try {
-      if ((await stacks[candidate].accounts()).length > 0) return stacks[candidate]
-    } catch {
-      // try the next region
-    }
-  }
-  throw new OpError('no signed-in WorkBuddy account is available in any region', 'not_signed_in', 401)
+  return stacks.cn
 }
 
 export function normalizeRegion(region: string | undefined): WorkBuddyRegion | undefined {
   if (region === undefined) return undefined
   const value = region.trim().toLowerCase()
-  if (value === 'cn' || value === 'china' || value === '国内' || value === '国内版') return 'cn'
-  if (value === 'global' || value === 'intl' || value === 'international' || value === '国际' || value === '国际版') return 'global'
+  if (value === 'cn' || value === 'china') return 'cn'
   if (value === '' || value === 'auto') return undefined
-  throw new OpError(`unknown region "${region}" (expected cn | global | auto)`, 'invalid_args', 400)
+  throw new OpError(`unsupported region "${region}" (this build supports the CN gateway only)`, 'invalid_args', 400)
 }
 
-/** Strip an optional region prefix from a model id. */
+/** Strip an optional legacy `cn/` prefix from a model id. */
 export function stripRegionPrefix(model: string): { region?: WorkBuddyRegion; upstreamId: string } {
-  if (model.startsWith('global/')) return { region: 'global', upstreamId: model.slice('global/'.length) }
   if (model.startsWith('cn/')) return { region: 'cn', upstreamId: model.slice('cn/'.length) }
   return { upstreamId: model }
 }

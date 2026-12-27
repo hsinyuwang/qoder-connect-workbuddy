@@ -28,7 +28,6 @@ async function gatewayWith(options?: {
   credits?: number
   poolOrder?: string[]
   poolEnabled?: boolean
-  defaultRegion?: 'auto' | 'cn' | 'global'
   enabledModelIds?: string[]
   imageModelIds?: string[]
 }): Promise<TestGateway> {
@@ -43,7 +42,6 @@ async function gatewayWith(options?: {
       ...options?.poolOrder === undefined ? {} : { order: options.poolOrder },
     },
   }
-  config.defaultRegion = options?.defaultRegion ?? 'auto'
   if (options?.enabledModelIds !== undefined) config.regions.cn = { ...config.regions.cn, enabledModelIds: options.enabledModelIds }
   if (options?.imageModelIds !== undefined) config.regions.cn = { ...config.regions.cn, imageModelIds: options.imageModelIds }
   const entries = accounts.map((id, index) => ({
@@ -57,7 +55,6 @@ async function gatewayWith(options?: {
   })
   const stacks = createStacks(config, { warn: () => undefined, error: () => undefined }, {
     cn: { store: store as never, client: client as never, catalog: catalogOf('cn'), failoverGapMs: 5 },
-    global: { store: new FakeStore([]) as never, client: new FakeClient() as never, catalog: catalogOf('global'), failoverGapMs: 5 },
   })
   const gateway = await startGateway({ config, stacks, port: 0, host: '127.0.0.1' })
   return {
@@ -70,29 +67,22 @@ async function gatewayWith(options?: {
   }
 }
 
-test('resolveModelTarget maps canonical, prefixed and bare ids', () => {
+test('resolveModelTarget resolves CN bare / cn-prefixed ids and rejects global', () => {
   const config = { ...defaultConfig(), gateway: { ...defaultConfig().gateway, apiKey: 'k' } }
   const cnModels = new Set(['fast-model', 'glm-5.3'])
-  const globalModels = new Set(['glm-5.3', 'gpt-5.6-sol'])
   const ctx = {
     config,
-    regionHasAccounts: { cn: true, global: true },
-    modelIdsInRegion: (region: 'cn' | 'global', id: string) => (region === 'cn' ? cnModels : globalModels).has(id),
-  }
-  assert.deepEqual(resolveModelTarget('global/gpt-5.6-sol', ctx), { region: 'global', upstreamModelId: 'gpt-5.6-sol', canonicalId: 'global/gpt-5.6-sol' })
-  assert.deepEqual(resolveModelTarget('cn/glm-5.3', ctx), { region: 'cn', upstreamModelId: 'glm-5.3', canonicalId: 'cn/glm-5.3' })
-  // Bare id present in both regions resolves to CN first.
+    regionHasAccounts: { cn: true },
+    modelIdsInRegion: (region: 'cn' | 'global', id: string) => region === 'cn' && cnModels.has(id),
+  } as never
+  assert.deepEqual(resolveModelTarget('cn/glm-5.3', ctx), { region: 'cn', upstreamModelId: 'glm-5.3', canonicalId: 'glm-5.3' })
   assert.deepEqual(resolveModelTarget('glm-5.3', ctx), { region: 'cn', upstreamModelId: 'glm-5.3', canonicalId: 'glm-5.3' })
-  assert.deepEqual(resolveModelTarget('gpt-5.6-sol', ctx), { region: 'global', upstreamModelId: 'gpt-5.6-sol', canonicalId: 'global/gpt-5.6-sol' })
+  assert.equal(resolveModelTarget('gpt-5.6-sol', ctx), undefined)
+  assert.equal(resolveModelTarget('global/gpt-5.6-sol', ctx), undefined)
   assert.equal(resolveModelTarget('no-such-model', ctx), undefined)
-  // CN unavailable: a bare global-known id falls through to global.
-  const cnEmpty = { ...ctx, regionHasAccounts: { cn: false, global: true } }
-  assert.equal(resolveModelTarget('glm-5.3', cnEmpty)?.region, 'global')
-  // defaultRegion pins the region when it knows the model.
-  const pinned = { ...ctx, config: { ...config, defaultRegion: 'global' as const } }
-  assert.equal(resolveModelTarget('glm-5.3', pinned)?.region, 'global')
+  const empty = { ...ctx, regionHasAccounts: { cn: false } } as never
+  assert.equal(resolveModelTarget('glm-5.3', empty), undefined)
   assert.equal(canonicalModelId('cn', 'x'), 'x')
-  assert.equal(canonicalModelId('global', 'x'), 'global/x')
 })
 
 test('tokenMatches accepts bearer and raw keys, rejects others', () => {
@@ -135,7 +125,7 @@ test('gateway: /health is open, /v1/models needs the key and lists the region ro
   }
 })
 
-test('gateway: unknown model -> 404, prefixed model without an account -> 401', async () => {
+test('gateway: unknown or global-prefixed model -> 404', async () => {
   const gw = await gatewayWith({ accounts: [] })
   try {
     const unknown = await fetch(`${gw.baseUrl}/chat/completions`, {
@@ -151,8 +141,8 @@ test('gateway: unknown model -> 404, prefixed model without an account -> 401', 
       headers: AUTH,
       body: JSON.stringify({ model: 'global/gpt-5.6-sol', messages: [{ role: 'user', content: 'hi' }] }),
     })
-    assert.equal(global.status, 401)
-    assert.equal((await global.json() as { error: { type: string } }).error.type, 'not_signed_in')
+    assert.equal(global.status, 404)
+    assert.equal((await global.json() as { error: { code: string } }).error.code, 'model_not_found')
 
     const badJson = await fetch(`${gw.baseUrl}/chat/completions`, { method: 'POST', headers: AUTH, body: '{not json' })
     assert.equal(badJson.status, 400)
@@ -483,7 +473,6 @@ test('gateway: /stats requires the local key and reports per-region request coun
     assert.equal(body.regions.cn.stats.credits, 0.5)
     assert.equal(body.regions.cn.stats.byModel[0]?.modelId, 'fast-model')
     assert.ok(Array.isArray(body.regions.cn.probes))
-    assert.equal(body.regions.global.stats.requests, 0)
   } finally {
     await gw.close()
   }

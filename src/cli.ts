@@ -154,7 +154,6 @@ function setupBlock(config: QoderWorkBuddyConfig, modelIds: string[]): string {
     `  Model ID 示例 : ${examples.length === 0 ? '(先在 WorkBuddy 登录后运行 qoder-connect-workbuddy models)' : examples.join(' , ')}`,
     ``,
     `  说明：模型清单以 \`qoder-connect-workbuddy models\` 或 GET ${baseUrl}/models 为准；`,
-    `  国际版模型在网关里统一带 \`global/\` 前缀（如 global/gpt-5.6-sol），国内版直接写上游模型 id。`,
     `  每个 Model ID 在 Qoder 里单独添加一条；上下文窗口/视觉/思考强度按 models 输出填写。`,
   ].join('\n')
 }
@@ -188,7 +187,7 @@ async function cmdServe(flags: Map<string, string | true>, quiet: boolean): Prom
     }
     if (accounts === 0) continue
     for (const model of await stacks[region].modelsFresh()) {
-      modelIds.push(region === 'global' ? `global/${model.id}` : model.id)
+      modelIds.push(model.id)
     }
   }
   if (!quiet) {
@@ -294,7 +293,7 @@ async function cmdModels(config: QoderWorkBuddyConfig, flags: Map<string, string
       if (accounts.length === 0) continue
       await stacks[region].ensureCatalog(flagBool(flags, 'refresh'))
       for (const model of stacks[region].models()) {
-        print(region === 'global' ? `global/${model.id}` : model.id)
+        print(model.id)
       }
     }
     return 0
@@ -315,14 +314,14 @@ async function cmdModels(config: QoderWorkBuddyConfig, flags: Map<string, string
     await stacks[region].ensureCatalog(flagBool(flags, 'refresh'))
     const models = stacks[region].models()
     if (json) {
-      for (const model of models) out.push({ ...model, gatewayId: region === 'global' ? `global/${model.id}` : model.id })
+      for (const model of models) out.push({ ...model, gatewayId: model.id })
       continue
     }
     print(`[${region}] ${accounts.length} 个账号 · ${models.length} 个模型 · 目录${stacks[region].catalogIsLive() ? '实时' : '回退静态快照'}`)
     const rows: string[][] = [['Model ID', '显示名称', '倍率', '上下文', '图片', '工具']]
     for (const model of models) {
       rows.push([
-        region === 'global' ? `global/${model.id}` : model.id,
+        model.id,
         model.name,
         model.creditMultiplier === undefined ? '-' : `x${model.creditMultiplier}`,
         formatContextWindow(model.contextWindow),
@@ -455,7 +454,7 @@ async function cmdLogout(config: QoderWorkBuddyConfig, flags: Map<string, string
   const stacks = createStacks(config, loggerFor(true))
   for (const region of only === undefined ? REGIONS : [only]) {
     await stacks[region].store.logout()
-    print(`已清除 ${region} 区域插件保存的登录凭据。`)
+    print('已清除插件保存的登录凭据。')
   }
   return 0
 }
@@ -463,7 +462,7 @@ async function cmdLogout(config: QoderWorkBuddyConfig, flags: Map<string, string
 async function cmdAsk(config: QoderWorkBuddyConfig, flags: Map<string, string | true>, positional: string[], logger: StackLogger): Promise<number> {
   const prompt = positional.join(' ').trim()
   if (prompt === '') {
-    process.stderr.write('usage: qoder-connect-workbuddy ask <prompt...> [--model id] [--region cn|global] [--system text]\n')
+    process.stderr.write('usage: qoder-connect-workbuddy ask <prompt...> [--model id] [--system text]\n')
     return 2
   }
   const params: Parameters<typeof ask>[3] = { prompt }
@@ -498,16 +497,13 @@ async function cmdDoctor(config: QoderWorkBuddyConfig, flags: Map<string, string
       configured: { host: config.gateway.host, port: config.gateway.port, autoStart: config.gateway.autoStart },
     },
     config: {
-      defaultRegion: config.defaultRegion,
       regions: {
         cn: { ...config.regions.cn, accountId: config.regions.cn.accountId ?? null },
-        global: { ...config.regions.global, accountId: config.regions.global.accountId ?? null },
       },
       request: config.request,
     },
     stacks: {
       cn: await stacks.cn.diagnose(),
-      global: await stacks.global.diagnose(),
     },
   }
   if (flagBool(flags, 'json')) {
@@ -580,7 +576,7 @@ async function cmdSetup(config: QoderWorkBuddyConfig, flags: Map<string, string 
     }
     await stacks[region].ensureCatalog()
     for (const model of stacks[region].models()) {
-      modelIds.push(region === 'global' ? `global/${model.id}` : model.id)
+      modelIds.push(model.id)
     }
   }
   if (flagBool(flags, 'json')) {
@@ -618,7 +614,7 @@ async function main(argv: string[]): Promise<number> {
     case 'help':
     case '':
       print([
-        `${PLUGIN_NAME} v${VERSION} — use WorkBuddy (CN & global) models and credits from Qoder`,
+        `${PLUGIN_NAME} v${VERSION} — use WorkBuddy models and credits from Qoder`,
         '',
         'Usage: qoder-connect-workbuddy <command> [options]',
         '',
@@ -631,16 +627,16 @@ async function main(argv: string[]): Promise<number> {
         '  copy-key                           Copy the local gateway API key to the clipboard (masked confirmation only)',
         '',
         'WorkBuddy',
-        '  accounts [--region cn|global] [--json]',
-        '  use-account <id|auto> [--region cn|global]',
-        '  login [--region cn|global]         Browser sign-in (OAuth), stored in the plugin vault',
-        '  logout [--region cn|global]        Remove plugin-saved login credentials',
-        '  models [--region cn|global] [--refresh] [--json] [--ids]',
-        '  credits [--region cn|global] [--json]',
-        '  ask <prompt...> [--model id] [--region r] [--system text] [--image path] [--effort high] [--json]',
-        '  search <query...> [--mode fast|agentic] [--region r] [--json]',
-        '  checkin [--region r] [--claim]',
-        '  benefits [--region r] [--claim]',
+        '  accounts [--json]',
+        '  use-account <id|auto>',
+        '  login                             Browser sign-in (OAuth), stored in the plugin vault',
+        '  logout                            Remove plugin-saved login credentials',
+        '  models [--refresh] [--json] [--ids]',
+        '  credits [--json]',
+        '  ask <prompt...> [--model id] [--system text] [--image path] [--effort high] [--json]',
+        '  search <query...> [--mode fast|agentic] [--json]',
+        '  checkin [--claim]',
+        '  benefits [--claim]',
         '  doctor [--json]',
         '  update [--check] [--force] [--dir <plugin dir>]  Check/install the latest GitHub Release in place',
         '',
@@ -691,11 +687,11 @@ async function main(argv: string[]): Promise<number> {
     case 'use-account': {
       const requested = positional[1]
       if (requested === undefined) {
-        process.stderr.write('usage: qoder-connect-workbuddy use-account <account-id|auto> [--region cn|global]\n')
+        process.stderr.write('usage: qoder-connect-workbuddy use-account <account-id|auto>\n')
         return 2
       }
       const result = await selectAccountCommand(config, regionOfFlag(flags), requested)
-      print(result.selected === null ? `已清除 ${result.region} 区域的指定账号（恢复自动/账号池选择）。` : `已指定 ${result.region} 区域使用账号 ${result.selected.name || result.selected.id.slice(0, 8)}（${result.selected.id.slice(0, 8)}…）。`)
+      print(result.selected === null ? '已清除指定账号（恢复自动/账号池选择）。' : `已指定使用账号 ${result.selected.name || result.selected.id.slice(0, 8)}（${result.selected.id.slice(0, 8)}…）。`)
       return 0
     }
     case 'login':

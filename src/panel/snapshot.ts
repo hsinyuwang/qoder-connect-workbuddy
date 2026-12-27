@@ -18,8 +18,8 @@ import type { WorkBuddyModelInfo } from '../catalog.ts'
 import type { PanelContext } from './types.ts'
 import { isRecord, mergeProbes, maskApiKey, configRevision } from './utils.ts'
 
-function canonicalGatewayId(region: WorkBuddyRegion, id: string): string {
-  return region === 'global' ? `global/${id}` : id
+function canonicalGatewayId(_region: WorkBuddyRegion, id: string): string {
+  return id
 }
 
 /** One model row for the panel's 模型 tab. */
@@ -224,8 +224,7 @@ export async function buildSnapshot(ctx: PanelContext): Promise<Record<string, u
       running: health.running === true,
       setupCommand: 'node bin/qoder-connect-workbuddy.mjs setup',
     },
-    config: {
-      defaultRegion: config.defaultRegion,
+    config: {
       request: config.request,
       catalog: config.catalog,
       regions: config.regions,

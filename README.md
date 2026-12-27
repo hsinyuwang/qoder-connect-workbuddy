@@ -1,12 +1,12 @@
 ﻿# qoder-connect-workbuddy
 
-<p><b>把本机登录的 WorkBuddy 模型（国内版与国际版）接入 Qoder：用 WorkBuddy 的积分消耗 Qoder 里的模型调用。</b></p>
+<p><b>把本机登录的 WorkBuddy 模型接入 Qoder：用 WorkBuddy 的积分消耗 Qoder 里的模型调用。</b></p>
 
 一个 Qoder 原生插件（`.qoder-plugin/plugin.json` + MCP + Skills + Commands + Hooks），参考
 [`dsh-connect-workbuddy`](https://github.com/dingminhua/dsh-connect-workbuddy) 移植并适配：
 
 - **本地 OpenAI 兼容网关**（`http://127.0.0.1:17890/v1`）：在 Qoder 的「设置 → 模型 → 自定义（OpenAI Compatible / Chat Completions API）」里把 WorkBuddy 模型添加为自定义模型后，**Qoder 内的对话/Agent 任务直接由 WorkBuddy 模型完成，账单走 WorkBuddy 积分**（倍率 0 的免费模型不扣积分）。
-- **设置面板（应用型插件 UI）**：与 dsh 版设置卡同款的页面配置——顶部 6 个分区：**账号 / 接入 / 能力 / 诊断 / 统计 / 更新**，分「国内版 / 国际版」两个 tab；账号池与自动任务开关（两区各自独立：启用账号池 / 排序模式 / 积分安全线 / 每天自动签到（国内版）/ 自动刷新登录 / 自动兑换成长奖励 / 自动点亮「今日活跃」）、逐账号勾选/积分/有效期进度条/测试/删除/设为当前、浏览器 OAuth 加账号、复制 Base URL / API Key / 模型 Model ID、模型清单与积分倍率/上下文/图片/思考档位、能力配置（网关、区域、请求行为）、只读诊断、积分与请求统计。
+- **设置面板（应用型插件 UI）**：与 dsh 版设置卡同款的页面配置——顶部 6 个分区：**账号 / 接入 / 能力 / 诊断 / 统计 / 更新**，；账号池与自动任务开关（启用账号池 / 排序模式 / 积分安全线 / 每天自动签到 / 自动刷新登录 / 自动兑换成长奖励 / 自动点亮「今日活跃」）、逐账号勾选/积分/有效期进度条/测试/删除/设为当前、浏览器 OAuth 加账号、复制 Base URL / API Key / 模型 Model ID、模型清单与积分倍率/上下文/图片/思考档位、能力配置（网关、请求行为）、只读诊断、积分与请求统计。
 - **MCP 工具**（10 个）与 **6 个面板专用工具**：让 Qoder Agent 在对话中按需调用 WorkBuddy 模型/积分/搜索/生图/生视频/签到/福利/账号切换；面板页面通过同一 MCP Server 读写配置。
 - **斜杠命令**：`/workbuddy`、`/workbuddy-credits`、`/workbuddy-models`。
 - **技能**：`workbuddy`（教 Agent 何时用哪个工具、成本与错误处理）。
@@ -29,8 +29,7 @@ Qoder（桌面端 / CLI）
   │  频道门控 11128 → 四档救援阶梯
   ▼
 WorkBuddyUpstreamClient（移植自 dsh-connect-workbuddy）
-  ├─ 国内版  https://copilot.tencent.com/v2/chat/completions
-  └─ 国际版  https://www.workbuddy.ai 或 codebuddy.ai/v2/chat/completions
+  └─ https://copilot.tencent.com/v2/chat/completions
   ▼ 上游 SSE（OpenAI chat.completion.chunk 形状）
 RecoveryStream：SSE 转发 + DSML 标记 → 真实 delta.tool_calls + 仅标记时重试一次
   ▼
@@ -46,8 +45,8 @@ SessionStart Hook 与 MCP 启动时都会通过健康检查确保网关在运行
 
 **前置条件**
 
-1. 通过插件登录一个或多个 WorkBuddy 账号（国内版 / 国际版）：在设置面板「账号」点击 **+ 登录多账号（浏览器 OAuth）**，
-   或运行 `qoder-connect-workbuddy login --region cn|global` 完成浏览器登录。登录凭据保存在插件自己的 vault
+1. 通过插件登录一个或多个 WorkBuddy 账号：在设置面板「账号」点击 **+ 登录多账号（浏览器 OAuth）**，
+   或运行 `qoder-connect-workbuddy login` 完成浏览器登录。登录凭据保存在插件自己的 vault
    （`~/.qoder-connect-workbuddy/workbuddy-vault/`），自动续期；可重复运行以登录多个账号。
 2. Node.js **≥ 20.3**（推荐 22+）。Qoder 通过插件里的 `${QODER_NODE_RUNTIME}` 启动 MCP 服务器；命令行脚本用你本机 `node`。
 3. 插件包已随仓库提供构建产物 `lib/`（零依赖，纯 ESM JavaScript，不需要 `npm install`）。
@@ -83,7 +82,7 @@ node bin/qoder-connect-workbuddy.mjs <command>   # 在插件目录内
 
 全程在 **WorkBuddy 设置面板**里完成，不需要命令行：
 
-1. **登录账号**：打开插件设置页（Qoder CN **扩展 → 插件 → Qoder Connect WorkBuddy**）。在「账号」tab 顶部选择 **国内版 / 国际版**，点击 **+ 登录多账号（浏览器 OAuth）**，在浏览器中完成 WorkBuddy 账号登录/确认。可重复操作登录多个账号；登录成功后会自动刷新该区域的模型目录，账号行会显示剩余积分、有效期与签到状态。
+1. **登录账号**：打开插件设置页（Qoder CN **扩展 → 插件 → Qoder Connect WorkBuddy**）。点击 **+ 登录多账号（浏览器 OAuth）**，在浏览器中完成 WorkBuddy 账号登录/确认。可重复操作登录多个账号；登录成功后会自动刷新模型目录，账号行会显示剩余积分、有效期与签到状态。
 2. **复制接入参数与 Model ID**：切到 **接入** tab：
    - 「一、接入参数」：**Base URL**（默认 `http://127.0.0.1:17890/v1`）点 **复制**；点 **显示 API Key** 查看明文或 **复制 API Key** 直接复制到剪贴板（API Key 默认打码；它是本地网关密钥，不是 WorkBuddy 账号令牌）。
    - 「二、选择模型并复制 Model ID」：确认模型目录显示 **实时**（否则点 **↻ 刷新模型目录**）；勾选要添加到 Qoder 的模型（默认全不选），点 **复制勾选的 Model ID**（每行一个）或逐行 **复制**。表格同时列出名称·倍率、上下文窗口、视觉开关、思考档位，供下一步填写模型能力。
@@ -104,11 +103,11 @@ node bin/qoder-connect-workbuddy.mjs <command>   # 在插件目录内
 
 > 可选命令行等价物：`node bin/qoder-connect-workbuddy.mjs setup`（打印同一份接入参数）、`copy-key`（复制 API Key）、`models --ids`（每行一个 Model ID）。
 
-**模型 ID 与区域规则**
+**模型 ID 规则**
 
-- `GET /v1/models` 列出的规范 id：国内版 = 上游模型 id（如 `deepseek-v4.1-flash`）；国际版 = `global/<id>`（如 `global/gpt-5.6-sol`）。
-- 网关同时接受 `cn/<id>`、`global/<id>` 显式前缀；不带前缀的 id 按「仅一个区域有账号且认识该模型 → 该区域；两区都有 → 国内版优先（或 `defaultRegion` 指定的区域）」解析。
-- 只有**已启用且有已登录账号**的区域才会出现在 `/v1/models` 中；没有账号时返回空列表。
+- `GET /v1/models` 列出的规范 id 即上游模型 id（如 `deepseek-v4.1-flash`）。
+- 网关也接受可选的 `cn/<id>` 前缀；其他前缀或未知模型返回 404。
+- 有已登录账号时才会列出模型；没有账号时返回空列表。
 
 **验证**
 
@@ -143,14 +142,14 @@ curl http://127.0.0.1:17890/health
 - 对话右侧栏的 **WorkBuddy** 工作台（`thread`）
 - 设置里的既有配置按钮（`settings` 入口，取决于宿主是否展示）
 
-**面板内容**（顶部可切换 国内版 / 国际版，移动端宽度自动换行）：
+**面板内容**（移动端宽度自动换行）：
 
 | 分区 | 内容 |
 | --- | --- |
-| 账号 | **账号池与自动任务开关的唯一编辑处（按区域独立、即时生效）**：启用账号池 / 每天自动签到（国内版与国际版均支持，奖励积分以账号实际签到结果为准）/ 自动刷新即将过期的登录 / 自动兑换成长奖励 / 自动点亮「今日活跃」、积分安全线（creditFloor）、当前使用；「本池包含的账号」：全选/全不选、自动排序/手动排序、签到勾选的账号 / 兑换勾选的账号 / 点亮勾选的账号 / 测试勾选的账号、+ 登录多账号（浏览器 OAuth）、重新检测账号、清除冷却；每行账号：勾选框、可用状态/最近测试、剩余天数进度条与续期日、剩余积分、设为当前/取消当前、测试、删除（二次确认）。国内版与国际版各存各的开关，互不影响 |
+| 账号 | **账号池与自动任务开关的唯一编辑处（即时生效）**：启用账号池 / 每天自动签到（奖励积分以账号实际签到结果为准）/ 自动刷新即将过期的登录 / 自动兑换成长奖励 / 自动点亮「今日活跃」、积分安全线（creditFloor）、当前使用；「本池包含的账号」：全选/全不选、自动排序/手动排序、签到勾选的账号 / 兑换勾选的账号 / 点亮勾选的账号 / 测试勾选的账号、+ 登录多账号（浏览器 OAuth）、重新检测账号、清除冷却；每行账号：勾选框、可用状态/最近测试、剩余天数进度条与续期日、剩余积分、设为当前/取消当前、测试、删除（二次确认） |
 | 接入 | 直接显示并一键复制 Qoder 自定义模型所需全部参数（无需命令行）：**Base URL**、「复制」按钮；**API Key** 默认打码，点「显示 API Key / 复制 API Key」才从插件读取明文（仅本机网关密钥）；**模型选择表格**（默认全不选；「↻ 刷新模型目录」+ 目录状态/最近错误提示；勾选模型 → 「复制勾选的 Model ID」/逐行「复制」，并列出名称·倍率、上下文窗口、视觉开关、思考档位供填写模型能力）；复制接入参数 JSON、MCP 工具表、命令行速查 |
-| 能力 | 网关状态/监听地址/自动启动（Base URL 与 API Key 在「接入」tab）、默认区域与区域开关、请求行为（keepPromptLast、频道扰动策略、wireProfile、usageIdentity、sessionTitleModel）——草稿保存；账号池（开关/排序/积分安全线/账号勾选）与自动任务按区域在「账号」tab |
-| 诊断 | 只读事实表（版本、家目录、区域、上游域名、账号数/当前使用、账号池、目录状态与最近错误、请求统计、网关）＋账号冷却/探测记录＋配置原文（不含 API Key）＋一键复制诊断信息 |
+| 能力 | 网关状态/监听地址/自动启动（Base URL 与 API Key 在「接入」tab）、请求行为（keepPromptLast、频道扰动策略、wireProfile、usageIdentity、sessionTitleModel）——草稿保存；账号池（开关/排序/积分安全线/账号勾选）与自动任务在「账号」tab |
+| 诊断 | 只读事实表（版本、家目录、上游域名、账号数/当前使用、账号池、目录状态与最近错误、请求统计、网关）＋账号冷却/探测记录＋配置原文（不含 API Key）＋一键复制诊断信息 |
 | 统计 | 剩余积分合计/3天内到期、请求/成功/失败/换号/已计积分（持久化，网关自定义模型请求与 MCP 调用均计入）、各账号剩余积分与套餐明细（剩余>0、月度/到期/重置时间）、按模型统计 |
 | 更新 | 检查更新 / 一键更新到最新 GitHub Release（显示当前版本、最新版本、更新说明；下载校验 SHA256、备份、覆盖当前安装目录、重启网关，保留 Qoder 注册的插件清单版本；失败回滚） |
 
@@ -160,7 +159,7 @@ curl http://127.0.0.1:17890/health
 | --- | --- |
 | `workbuddy_panel_global` / `workbuddy_panel_thread` / `workbuddy_panel_settings` | 只读入口工具（`annotations.readOnlyHint: true`），返回首屏快照 `structuredContent` |
 | `workbuddy_panel_refresh` | 只读刷新快照（配置、账号、积分、模型目录、统计） |
-| `workbuddy_panel_set` | 白名单键路径的配置保存（带 `expectedRevision` 并发保护：修订号不一致返回 `revision_conflict`，不会覆盖别处的修改）；写入后热加载区域/账号池设置 |
+| `workbuddy_panel_set` | 白名单键路径的配置保存（带 `expectedRevision` 并发保护：修订号不一致返回 `revision_conflict`，不会覆盖别处的修改）；写入后热加载配置与账号池设置 |
 | `workbuddy_panel_action` | `checkin` / `redeem-growth` / `activate-today` / `probe` / `refresh-catalog` / `rescan-accounts` / `remove-account` / `clear-cooldowns` / `login-start` / `login-poll` / `check-update` / `apply-update` |
 | `workbuddy_panel_key` | 仅在面板里用户点击「显示 / 复制 API Key」时返回本地网关 API Key（App-only；快照与模型工具永不包含明文 Key） |
 
@@ -175,8 +174,8 @@ curl http://127.0.0.1:17890/health
 | `workbuddy_list_models` | 列出模型：网关 id、上游 id、显示名、积分倍率、上下文、图片、工具、思考档位 | 否 |
 | `workbuddy_ask` | 向一个 WorkBuddy 模型发一条自包含提示并返回回答；支持 `images`（本地路径/URL/data URL）、`system`、`max_tokens`、`temperature`、`reasoning_effort`；返回 `content`、`reasoning_content`、`usage`、`credits_consumed`、`account` | 是（免费模型 0） |
 | `workbuddy_credits` | 每个账号剩余积分、3 天内到期积分、套餐明细（`remain>0`） | 否 |
-| `workbuddy_accounts` | 账号列表：区域、id、名称、归属（插件登录）、域名、企业、选中状态、有效期 | 否 |
-| `workbuddy_use_account` | 指定某区域优先使用的账号；`auto` 恢复自动/账号池；网关进程会自动重读配置生效 | 否 |
+| `workbuddy_accounts` | 账号列表：id、名称、归属（插件登录）、域名、企业、选中状态、有效期 | 否 |
+| `workbuddy_use_account` | 指定优先使用的账号；`auto` 恢复自动/账号池；网关进程会自动重读配置生效 | 否 |
 | `workbuddy_web_search` | 用 WorkBuddy 登录态联网搜索：`fast` 结构化摘要（约 1 秒）；`agentic` 综述（带引用，10–60 秒） | `fast` 否 / `agentic` 是 |
 | `workbuddy_generate_image` | 文生图 / 传 `images` 即图生图；返回 24 小时签名 URL 或 b64 与实际扣费 | 是 |
 | `workbuddy_generate_video` | 文生视频 / `image` / `last_image` / `reference_images` 图生视频；轮询至完成，默认最长等 15 分钟 | 是 |
@@ -204,16 +203,16 @@ Gateway
   setup [--json]                      打印粘贴到 Qoder 的自定义模型配置块
   copy-key                            把本地网关 API Key 复制到系统剪贴板（只打印打码确认）
 WorkBuddy
-  accounts [--region cn|global] [--json]
-  use-account <id|auto> [--region cn|global]
-  login [--region cn|global]          浏览器 OAuth 登录，凭据存入插件 vault
-  logout [--region cn|global]         清除插件保存的登录凭据
-  models [--region cn|global] [--refresh] [--json] [--ids]    --ids 每行输出一个 Model ID
-  credits [--region cn|global] [--json]
-  ask <prompt...> [--model id] [--region r] [--system text] [--image path] [--effort high] [--json]
-  search <query...> [--mode fast|agentic] [--region r] [--json]
-  checkin [--region r] [--claim]
-  benefits [--region r] [--claim]
+  accounts [--json]
+  use-account <id|auto>
+  login                             浏览器 OAuth 登录，凭据存入插件 vault
+  logout                            清除插件保存的登录凭据
+  models [--refresh] [--json] [--ids]    --ids 每行输出一个 Model ID
+  credits [--json]
+  ask <prompt...> [--model id] [--system text] [--image path] [--effort high] [--json]
+  search <query...> [--mode fast|agentic] [--json]
+  checkin [--claim]
+  benefits [--claim]
   doctor [--json]                     无令牌诊断报告（网关、配置、账号、目录状态、账号池冷却）
   update [--check] [--force] [--dir <dir>] [--json]   检查并从 GitHub Releases 原地更新（SHA256 校验 + 备份 + 重启网关）
   mcp                                 （内部）启动 MCP stdio 服务器
@@ -226,14 +225,13 @@ WorkBuddy
 
 ```jsonc
 {
-  "version": 2,
+  "version": 3,
   "gateway": {
     "host": "127.0.0.1",          // 仅回环；改动需重启网关
     "port": 17890,                 // 改动需重启网关并同步修改 Qoder Base URL
     "apiKey": "wbw-…",            // 首次自动生成，保持稳定
     "autoStart": true              // MCP / SessionStart 钩子自动拉起网关
   },
-  "defaultRegion": "auto",         // auto | cn | global（无前缀模型 id 的优先区域）
   "regions": {
     "cn": {
       "enabled": true,
@@ -242,19 +240,18 @@ WorkBuddy
       "imageModelIds": [],        // 图片输入开关；缺省 = 信任上游 supportsImages
       "contextBudgets": {},       // 每模型上下文预算覆盖 { modelId: tokens }
       "disabledModels": [],
-      "pool": {                   // 本区域账号池（国内版 / 国际版各自独立）
+      "pool": {                   // 账号池
         "enabled": true,          // 启用账号池自动换号
         "creditFloor": 0,         // 低于此积分的账号不参与排队（0 = 不设门槛）
         "mode": "auto",           // auto（自动排序）| manual（按 order 手动排序）
         "order": ["…"],           // 可选：手动账号顺序
         "selected": ["…"]         // 可选：勾选参与池轮换/批量操作的账号；缺省 = 全部；["__none__"] = 全不选
       },
-      "autoCheckin": false,       // 每天自动签到（国内版与国际版均支持，奖励金额以上游实际返回为准）
-      "growthRedeem": false,      // 自动兑换成长奖励（两区各自独立）
-      "growthActivity": false,    // 自动点亮「今日活跃」（两区各自独立，会消耗少量积分）
-      "refreshCredentials": true  // 自动刷新即将过期的可续期登录（两区各自独立）
-    },
-    "global": { "enabled": true } // 国际版同样拥有自己的 pool / autoCheckin / growthRedeem / growthActivity / refreshCredentials
+      "autoCheckin": false,       // 每天自动签到（奖励金额以上游实际返回为准）
+      "growthRedeem": false,      // 自动兑换成长奖励
+      "growthActivity": false,    // 自动点亮「今日活跃」（会消耗少量积分）
+      "refreshCredentials": true  // 自动刷新即将过期的可续期登录
+    }
   },
   "request": {
     "keepPromptLast": false,       // 把尾部注入块移到真实输入之前（用量页「请求」列对齐）
@@ -264,12 +261,11 @@ WorkBuddy
     "sessionTitleModel": false     // 把会话标题请求改写到隐藏轻量模型（0 积分）
   },
   "catalog": { "ttlMs": 600000 }   // 模型目录缓存时长
-}
 ```
 
-> 配置 Schema v2（v0.3.0 起）：账号池与自动任务开关全部位于 `regions.<cn|global>` 下（`pool` / `autoCheckin` / `growthRedeem` / `growthActivity` / `refreshCredentials`），两区各自独立；不再读取旧版顶层 `pool` / `accounts` 字段。
+> 配置 Schema **v3**（v0.4.0 起）：仅支持单个 CN 网关区域，移除 `defaultRegion` 与 `global` 配置；旧字段不再读取。
 
-配置热生效：`gateway.apiKey`、`defaultRegion`、`regions.*`（开关/指定账号/启用模型/图片开关/上下文预算/区域账号池与自动任务）在网关下一次请求或轮询即生效；
+配置热生效：`gateway.apiKey`、`regions.cn.*`（开关/指定账号/启用模型/图片开关/上下文预算/账号池与自动任务）在网关下一次请求或轮询即生效；
 `gateway.port/host` 需修改 config.json 并 `stop` 后 `start`；`request.*` 在面板保存后标注「重启网关后生效」。
 
 ## 数据位置与隐私
@@ -277,12 +273,12 @@ WorkBuddy
 | 路径（默认 `~/.qoder-connect-workbuddy/`，可用 `QODER_WORKBUDDY_HOME` 覆盖） | 内容 |
 | --- | --- |
 | `config.json` | 上述配置（含本地网关 API Key，权限 0600） |
-| `workbuddy-vault/<region>/<accountId>.json` | 插件登录的凭据（浏览器 OAuth 登录后写入，自动续期），0600 |
+| `workbuddy-vault/cn/<accountId>.json` | 插件登录的凭据（浏览器 OAuth 登录后写入，自动续期），0600 |
 | `.workbuddy-device.json` / `.workbuddy-device-profiles.json` | 设备身份盐与逐账号身份覆盖（用于上游出站头派生） |
 | `gateway.pid` | 后台网关进程号 |
 | `usage-stats.json` | 请求/积分统计计数（网关与 MCP 进程共享，重启保留；不含任何令牌） |
-| `catalog-cache.json` | 各区域最近一次成功读取的实时模型目录缓存（跨工具调用、切换区域与重启保留刷新结果；不含令牌） |
-| `account-probes.json` | 面板账号测试结果（按区域保存，单账号测试不会清空其他账号的测试状态；不含任何令牌） |
+| `catalog-cache.json` | 最近一次成功读取的实时模型目录缓存（跨工具调用与重启保留刷新结果；不含令牌） |
+| `account-probes.json` | 面板账号测试结果（单账号测试不会清空其他账号的测试状态；不含任何令牌） |
 | `backups/plugin-<version>-<时间>/` | 「一键更新 / update」前的旧版本插件备份（最多保留 3 份，只含插件代码，不含配置与凭据） |
 
 - 只有通过本插件完成登录的账号才会出现在账号列表与账号池中，凭据仅保存在插件自己的 vault（0600）；
@@ -343,18 +339,18 @@ node scripts/check-pii.mjs      # 隐私扫描（发布门禁）
 
 - **MCP 路径完全不需要注册模型**：登录/添加账号后，`/workbuddy`、`/workbuddy-models`、`/workbuddy-credits` 与 10 个 `workbuddy_*` MCP 工具立即可用，Agent 会通过 `workbuddy_list_models` 自动看到上游模型目录与积分倍率。
 - **模型目录自动同步**：网关每次读取上游 `/v3/config`（缓存 10 分钟，面板/命令可强制刷新），`/v1/models` 与 MCP 清单实时反映当前可用模型、倍率、思考档位与图片/工具能力；上游新增/下线模型无需改插件。
-- Qoder 里已添加的 Model ID 保持稳定（国内版 `fast-model`、`deepseek-v4.1-flash`…；国际版 `global/<id>`），倍率变化不需要在 Qoder 改任何配置。
+- Qoder 里已添加的 Model ID 保持稳定（如 `fast-model`、`deepseek-v4.1-flash`…），倍率变化不需要在 Qoder 改任何配置。
 
 **最省事的方式（全部在设置面板里完成，无需命令行）**：
 
 - 打开设置面板 → 「接入」tab：「一、接入参数」直接显示 Base URL，点 **复制**；点 **显示 API Key** 查看明文或 **复制 API Key** 直接复制到剪贴板。
 - 「二、选择模型并复制 Model ID」：在表格里勾选要添加到 Qoder 的模型，点 **复制勾选的 Model ID**（每行一个），或点每行 **复制**；表格同时列出名称·倍率、上下文窗口、视觉开关、思考档位，照着填 Qoder 的模型能力即可。
-- 命令行等价物（可选）：`qoder-connect-workbuddy copy-key`、`models --ids [--region cn|global]`、`setup`。
+- 命令行等价物（可选）：`qoder-connect-workbuddy copy-key`、`models --ids`、`setup`。
 
 **命令行的辅助（可选）**：
 
 - `qoder-connect-workbuddy copy-key`：把本地网关 API Key 直接复制到系统剪贴板（终端只显示打码确认，不打印明文）。
-- `qoder-connect-workbuddy models --ids [--region cn|global]`：一行一个网关 Model ID，整段复制即可。
+- `qoder-connect-workbuddy models --ids`：一行一个网关 Model ID，整段复制即可。
 - 设置面板「接入」tab 提供模型勾选复制（「复制勾选的 Model ID」与逐行「复制」）与「复制接入参数（JSON）」按钮。
 - 提示：首次只需添加你常用的几个模型（例如 `deepseek-v4.1-flash`、`glm-5.3`），其余保持 MCP 方式按需调用即可。
 

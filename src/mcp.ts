@@ -225,7 +225,7 @@ function buildPanelTools(config: QoderWorkBuddyConfig, stacks: Stacks, logger: S
 function buildTools(config: QoderWorkBuddyConfig, stacks: Stacks, logger: StackLogger, includeUi = false): ToolDef[] {
   const regionSchema = {
     type: 'string',
-    enum: ['cn', 'global', 'auto'],
+    enum: ['cn'],
     description: REGION_PROMPT,
   }
 
@@ -258,7 +258,7 @@ function buildTools(config: QoderWorkBuddyConfig, stacks: Stacks, logger: StackL
           const models = await stacks[region].modelsFresh(refresh)
           for (const model of models) {
             out.push({
-              id: model.region === 'global' ? `global/${model.id}` : model.id,
+          id: model.id,
               upstream_id: model.id,
               region: model.region,
               name: model.name,

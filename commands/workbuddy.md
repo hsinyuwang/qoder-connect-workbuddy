@@ -1,5 +1,5 @@
 ---
-description: 把任务交给 WorkBuddy（国内版/国际版）模型处理并消耗 WorkBuddy 积分
+description: 把任务交给 WorkBuddy 模型处理并消耗 WorkBuddy 积分
 argument-hint: <要交给 WorkBuddy 的任务>
 ---
 

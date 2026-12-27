@@ -23,7 +23,7 @@ test('tool prompts follow the unified Purpose / Cost / Returns / Notes format', 
     assert.ok(lines.some(line => line.startsWith('Returns: ')), `${name} Returns`)
     assert.ok(lines.some(line => line.startsWith('Notes: ')), `${name} Notes`)
   }
-  assert.ok(REGION_PROMPT.includes('cn') && REGION_PROMPT.includes('global'))
+  assert.ok(REGION_PROMPT.toLowerCase().includes('optional'))
   assert.ok(SERVER_INSTRUCTIONS.includes('workbuddy_ask'))
 })
 

@@ -27,9 +27,6 @@
   .brand { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px; }
   .brand .logo { width: 24px; height: 24px; border-radius: 7px; background: linear-gradient(135deg, #1570ef, #7aa7ff); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; }
   .brand .ver { font-weight: 400; color: var(--faint); font-size: 11px; }
-  .region-tabs { display: flex; gap: 4px; margin-left: 8px; }
-  .region-tabs button { border: 1px solid transparent; background: transparent; padding: 5px 12px; border-radius: 8px; color: var(--muted); font-weight: 600; }
-  .region-tabs button.on { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 25%, transparent); }
   .spacer { flex: 1; }
   .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); font-size: 12px; color: var(--muted); background: var(--card); white-space: nowrap; }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); display: inline-block; }
@@ -145,7 +142,7 @@ const App = {
     })
     return this.request('ui/initialize', {
       protocolVersion: '2026-01-26',
-      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.3.0' },
+      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.4.0' },
       appCapabilities: {},
     }).then((result) => {
       this.hostContext = (result && result.hostContext) || {}
@@ -219,8 +216,8 @@ function applyHostContext(context) {
 /* ------------------------------------------------------------------ *
  * State + helpers
  * ------------------------------------------------------------------ */
-const REGIONS = ['cn', 'global']
-const REGION_LABEL = { cn: '国内版', global: '国际版' }
+const REGIONS = ['cn']
+const REGION_LABEL = { cn: 'WorkBuddy' }
 const TABS = [
   ['accounts', '账号'], ['setup', '接入'], ['capabilities', '能力'], ['diagnostics', '诊断'], ['stats', '统计'], ['update', '更新'],
 ]
@@ -368,10 +365,7 @@ function ensureCapDraft() {
   const draft = {
     dirty: false,
     values: {
-      'defaultRegion': c.defaultRegion,
       'gateway.autoStart': snap.gateway.autoStart,
-      'regions.cn.enabled': c.regions.cn.enabled !== false,
-      'regions.global.enabled': c.regions.global.enabled !== false,
       'request.keepPromptLast': c.request.keepPromptLast,
       'request.channelPerturbation': c.request.channelPerturbation,
       'request.usageIdentity': c.request.usageIdentity,
@@ -392,15 +386,6 @@ function renderTopbar() {
   const el = document.getElementById('topbar')
   el.innerHTML =
     '<div class="brand"><span class="logo">WB</span>WorkBuddy <span class="ver">Qoder Connect v' + esc(snap.plugin.version) + '</span></div>' +
-    '<div class="region-tabs" role="tablist" aria-label="区域">' +
-      REGIONS.map(region => {
-        const r = snap.regions[region]
-        const count = r.accounts.length
-        const disabled = r.enabled === false
-        return '<button data-region="' + region + '" class="' + (S.region === region ? 'on' : '') + '" role="tab" aria-selected="' + (S.region === region) + '">' +
-          REGION_LABEL[region] + (disabled ? '（已停用）' : '') + ' <span class="faint">' + count + ' 账号</span></button>'
-      }).join('') +
-    '</div>' +
     '<div class="spacer"></div>' +
     '<span class="pill" title="本地 OpenAI 兼容网关"><span class="dot ' + (gw.running ? 'ok' : 'warn') + '"></span>网关 ' + (gw.running ? '运行中' : '未运行') + ' · ' + esc(gw.baseUrl) + '</span>' +
     '<button class="btn" id="btn-refresh" ' + (S.busy ? 'disabled' : '') + '>↻ 刷新</button>'
@@ -475,7 +460,7 @@ function viewAccounts() {
   const stats = r.stats || { requests: 0, credits: 0 }
 
   let html = ''
-  html += '<div class="hint">每个区域是独立账号池（' + REGION_LABEL[region] + ' / ' + (region === 'cn' ? 'copilot.tencent.com' : 'workbuddy.ai') + '），各有自己的账号、积分与模型；两边同时生效、互不影响。</div>'
+  html += '<div class="hint">本机通过插件登录的 WorkBuddy 账号池（copilot.tencent.com）：账号、积分与模型都在这里管理。</div>'
   html += '<div class="hint">本区已计价 ' + fmtNum(stats.requests) + ' 次请求，共 ' + fmtNum(stats.credits) + ' 积分（网关与 MCP 请求均计入，持久保存）。</div>'
 
   if (r.accountsError) html += '<div class="banner err">读取账号失败：' + esc(r.accountsError) + '</div>'
@@ -483,17 +468,17 @@ function viewAccounts() {
   // 账号池 card
   html += '<section class="card"><div class="card-title">账号池 <span class="sub">免费模型并非无限量：上游按单次请求体积与负载限流。</span><span class="spacer"></span>' +
     '<span class="pill">当前使用：' + esc(r.selectedName || (r.accountId ? String(r.accountId).slice(0, 8) + '…' : '自动选择')) + '</span></div>'
-  html += '<div class="hint">以下开关只作用于当前区域（' + REGION_LABEL[region] + '），修改国内版不会影响国际版。</div>'
+  html += '<div class="hint">以下开关由本地网关与面板共同读取，修改后即时生效。</div>'
   html += toggleRow('regions.' + region + '.pool.enabled', pool.enabled !== false, '启用账号池',
     '开启：由账号池为每次请求挑号；只有可换号的失败才换下一个——请求本身不合法、模型繁忙、平台排队、渠道校验这四类不换（换号只会为同一个拒绝白烧一次配额）。关闭：你选的账号服务每一次请求，失败如实报错。')
   html += toggleRow('regions.' + region + '.autoCheckin', regionCfg.autoCheckin === true, '每天自动签到',
-    '开启：插件在后台为勾选进池的账号领取每日签到，一天一次（国内版与国际版均支持，奖励积分以账号实际签到结果为准）。它先读状态、已签到的不重复领取，所以重启也不会多领。关闭：不点按钮就什么都不会发生。漏一天会断连签。')
+    '开启：插件在后台为勾选进池的账号领取每日签到，一天一次（奖励积分以账号实际签到结果为准）。它先读状态、已签到的不重复领取，所以重启也不会多领。关闭：不点按钮就什么都不会发生。漏一天会断连签。')
   html += toggleRow('regions.' + region + '.refreshCredentials', regionCfg.refreshCredentials !== false, '自动刷新即将过期的登录',
     '作用于插件登录的账号。开启：可续期登录距到期不足 5 天，或不足自身寿命四分之一（取更早者）时，使用该账号会提前刷新；后台轮次只检查可续期的池成员。关闭：不提前刷新，到期或遇到鉴权失败时才续期。')
   html += toggleRow('regions.' + region + '.growthRedeem', regionCfg.growthRedeem === true, '自动兑换成长奖励',
-    '开启：插件每天为池内每个账号兑换上游标记为可领的连签档位，已领的档位跳过，因此重复运行不会重复写。国内版与国际版均可用。')
+    '开启：插件每天为池内每个账号兑换上游标记为可领的连签档位，已领的档位跳过，因此重复运行不会重复写。')
   html += toggleRow('regions.' + region + '.growthActivity', regionCfg.growthActivity === true, '自动点亮「今日活跃」',
-    '开启：插件每天通过控制台会话为池内每个账号发一条简短对话，点亮「今日活跃」。这会消耗少量积分；今日已活跃的账号不会发。国内版与国际版均可用。')
+    '开启：插件每天通过控制台会话为池内每个账号发一条简短对话，点亮「今日活跃」。这会消耗少量积分；今日已活跃的账号不会发。')
   html += '<div class="row-tools"><label class="toggle-label" for="pool-credit-floor">积分安全线（creditFloor）</label>' +
     '<input id="pool-credit-floor" type="number" min="0" step="1" data-pool-floor="' + esc(region) + '" value="' + esc(pool.creditFloor ?? 0) + '" style="width:96px">' +
     '<span class="faint">低于此剩余积分的账号不参与排队；0 = 不设门槛（修改后失焦/回车保存）</span></div>'
@@ -582,7 +567,7 @@ function renderLoginBox() {
   if (!login) return ''
   let body = ''
   if (login.status === 'waiting') {
-    body = '<div><b>浏览器 OAuth 登录（' + REGION_LABEL[login.region] + '）</b>：请在新标签页完成登录/确认，页面会自动检测结果。</div>' +
+    body = '<div><b>浏览器 OAuth 登录</b>：请在新标签页完成登录/确认，页面会自动检测结果。</div>' +
       '<div style="margin:6px 0"><button class="btn small primary" data-action="login-open">在浏览器打开授权页</button> <span class="faint">或复制此地址：</span></div>' +
       '<a href="' + esc(login.verificationUri) + '" target="_blank" rel="noreferrer">' + esc(login.verificationUri) + '</a>' +
       '<div class="acc-sub" style="margin-top:6px">等待确认中…（最多 ' + Math.round((login.expiresIn || 600) / 60) + ' 分钟）</div>'
@@ -608,7 +593,7 @@ function viewCapabilities() {
   const v = d.values
   const gw = snap.gateway
   let html = ''
-  html += '<div class="hint">此页修改是草稿：点击底部 <b>保存</b> 后写入 <code class="inline">' + esc(snap.plugin.home) + '\\config.json</code> 并立即热加载区域设置；请求行为在下一次网关请求起生效。账号池、自动任务与积分安全线在「账号」tab 按区域即时生效。</div>'
+  html += '<div class="hint">此页修改是草稿：点击底部 <b>保存</b> 后写入 <code class="inline">' + esc(snap.plugin.home) + '\\config.json</code> 并立即热加载配置；请求行为在下一次网关请求起生效。账号池、自动任务与积分安全线在「账号」tab 即时生效。</div>'
   html += '<section class="card"><div class="card-title">Qoder 接入（本地 OpenAI 兼容网关）</div>' +
     '<dl class="kv">' +
       '<dt>网关状态</dt><dd><span class="dot ' + (gw.running ? 'ok' : 'warn') + '"></span> ' + (gw.running ? '运行中' : '未运行（MCP / SessionStart 钩子或命令行 start 启动）') + '</dd>' +
@@ -616,14 +601,6 @@ function viewCapabilities() {
     '</dl>' +
     '<div style="margin-top:8px">' + toggleRowCap('gateway.autoStart', v['gateway.autoStart'], '允许自动启动网关', '开启：MCP 服务器与 Qoder SessionStart 钩子检测到网关未运行时自动在后台拉起它。') + '</div>' +
     '<div class="row-tools"><button class="btn small" data-action="switch-tab" data-tab="setup">前往「接入」tab 获取 Base URL / API Key / Model ID</button></div>' +
-    '</section>'
-
-  html += '<section class="card"><div class="card-title">区域</div>' +
-    '<div class="field-grid">' +
-      '<div class="field"><label>默认区域（无前缀模型 id 的优先区域）</label>' + capSelect('defaultRegion', v['defaultRegion'], [['auto', '自动（有账号的区域优先）'], ['cn', '国内版'], ['global', '国际版']]) + '</div>' +
-    '</div>' +
-    '<div>' + toggleRowCap('regions.cn.enabled', v['regions.cn.enabled'], '启用国内版供应商', '关闭后国内版模型从 /v1/models 与 MCP 工具中撤下；账号、积分与目录保留，重新开启即恢复。') + '</div>' +
-    '<div>' + toggleRowCap('regions.global.enabled', v['regions.global.enabled'], '启用国际版供应商', '同上，作用于国际版（global/ 前缀模型）。') + '</div>' +
     '</section>'
 
   html += '<section class="card"><div class="card-title">请求行为 <span class="sub">修改后在下一次请求起生效</span></div>' +
@@ -650,10 +627,7 @@ function toggleRowCap(key, checked, label, help) {
 function buildCapPatch(draft) {
   const snap = S.snapshot
   const base = {
-    'defaultRegion': snap.config.defaultRegion,
     'gateway.autoStart': snap.gateway.autoStart,
-    'regions.cn.enabled': snap.config.regions.cn.enabled !== false,
-    'regions.global.enabled': snap.config.regions.global.enabled !== false,
     'request.keepPromptLast': snap.config.request.keepPromptLast,
     'request.channelPerturbation': snap.config.request.channelPerturbation,
     'request.usageIdentity': snap.config.request.usageIdentity,
@@ -683,11 +657,11 @@ function viewDiagnostics() {
   const stats = r.stats || {}
   let html = ''
   html += '<div class="hint">只读事实表，专为整段贴进问题反馈而设：不含任何令牌/API Key。</div>'
-  html += '<section class="card"><div class="card-title">诊断信息 <span class="sub">' + REGION_LABEL[region] + '</span><span class="spacer"></span><button class="btn small" data-action="copy-diagnostics">复制诊断信息</button></div>' +
+  html += '<section class="card"><div class="card-title">诊断信息<span class="spacer"></span><button class="btn small" data-action="copy-diagnostics">复制诊断信息</button></div>' +
     '<dl class="kv">' +
       '<dt>插件 / 版本</dt><dd>' + esc(snap.plugin.name) + ' v' + esc(snap.plugin.version) + '</dd>' +
       '<dt>插件家目录</dt><dd><code>' + esc(snap.plugin.home) + '</code></dd>' +
-      '<dt>当前区域 / 状态</dt><dd>' + REGION_LABEL[region] + ' · ' + (r.enabled ? '已启用' : '已停用') + '</dd>' +
+      '<dt>状态</dt><dd>' + (r.enabled ? '已启用' : '已停用') + '</dd>' +
       '<dt>上游域名</dt><dd>' + esc(r.upstream || '') + '</dd>' +
       '<dt>账号数 / 当前使用</dt><dd>' + r.accounts.length + ' 个 · ' + esc(r.selectedName || (r.accountId ? r.accountId.slice(0, 8) + '…' : '自动选择')) + '</dd>' +
       '<dt>账号池</dt><dd>' + (regionPool.enabled !== false ? '开启' : '关闭') + ' · 排序 ' + esc(regionPool.mode || 'auto') + ' · 安全线 ' + esc(regionPool.creditFloor ?? 0) + '</dd>' +
@@ -720,7 +694,7 @@ function viewStats() {
   for (const account of accounts) {
     if (account.credits) { total += account.credits.total || 0; soon += account.credits.expiringSoon || 0 }
   }
-  let html = '<div class="hint">' + REGION_LABEL[region] + ' · 账号数 ' + accounts.length + '</div>'
+  let html = '<div class="hint">账号数 ' + accounts.length + '</div>'
   html += '<section class="card"><div class="card-title">积分与请求概览</div><div class="field-grid">' +
     statBox('剩余积分合计', fmtNum(total)) + statBox('3 天内到期', fmtNum(soon)) +
     statBox('请求', fmtNum(stats.requests || 0)) + statBox('成功 / 失败 / 换号', (stats.successes || 0) + ' / ' + (stats.failures || 0) + ' / ' + (stats.failovers || 0)) +
@@ -795,7 +769,7 @@ function viewSetup() {
     '<div class="row-tools"><button class="btn small" data-action="copy-setup">复制接入参数（JSON）</button><button class="btn small" data-action="switch-tab" data-tab="capabilities">去能力 tab 查看网关状态</button></div>' +
     '</section>'
 
-  html += '<section class="card"><div class="card-title">二、选择模型并复制 Model ID <span class="sub">' + REGION_LABEL[region] + ' · 已选 ' + pickedCount + ' / ' + models.length + '</span><span class="spacer"></span>' +
+  html += '<section class="card"><div class="card-title">二、选择模型并复制 Model ID <span class="sub">已选 ' + pickedCount + ' / ' + models.length + '</span><span class="spacer"></span>' +
     '<button class="btn small" data-action="refresh-catalog" ' + (S.busy ? 'disabled' : '') + '>↻ 刷新模型目录</button>' +
     '<button class="btn small" data-action="setup-all">全选</button>' +
     '<button class="btn small" data-action="setup-none">全不选</button>' +
@@ -830,7 +804,7 @@ function viewSetup() {
       '<tr><td>workbuddy_list_models</td><td>模型清单：倍率、上下文、图片、工具、思考档位</td><td>否</td></tr>' +
       '<tr><td>workbuddy_ask</td><td>让 WorkBuddy 模型回答一个自包含提示（可带图片）</td><td>是（免费模型 0）</td></tr>' +
       '<tr><td>workbuddy_credits / workbuddy_accounts</td><td>各账号积分 / 本机账号列表</td><td>否</td></tr>' +
-      '<tr><td>workbuddy_use_account</td><td>切换某区域优先账号（auto 恢复自动）</td><td>否</td></tr>' +
+      '<tr><td>workbuddy_use_account</td><td>切换优先账号（auto 恢复自动）</td><td>否</td></tr>' +
       '<tr><td>workbuddy_web_search</td><td>WorkBuddy 登录态联网搜索（fast / agentic）</td><td>fast 否 / agentic 是</td></tr>' +
       '<tr><td>workbuddy_generate_image / workbuddy_generate_video</td><td>文生图/改图、文生视频/图生视频</td><td>是</td></tr>' +
       '<tr><td>workbuddy_checkin / workbuddy_benefits</td><td>每日签到、福利活动（默认只读，claim=true 才领取）</td><td>领取增加积分</td></tr>' +
@@ -844,8 +818,8 @@ function viewSetup() {
        ['models [--refresh] [--ids]', '模型清单与积分倍率；--ids 每行一个 Model ID'],
        ['credits', '各账号剩余积分'],
        ['accounts / use-account <id|auto>', '账号列表 / 切换优先账号'],
-       ['login [--region cn|global]', '浏览器 OAuth 登录新账号（可重复登录多账号）'],
-       ['logout [--region cn|global]', '清除插件保存的登录凭据'],
+      ['login', '浏览器 OAuth 登录新账号（可重复登录多账号）'],
+      ['logout', '清除插件保存的登录凭据'],
        ['checkin [--claim] / benefits [--claim]', '每日签到、福利活动（默认只读）'],
        ['doctor [--json]', '无令牌诊断报告']].map(([cmd, desc]) =>
         '<tr><td><code class="inline">qoder-connect-workbuddy ' + esc(cmd) + '</code></td><td>' + esc(desc) + '</td></tr>').join('') +
@@ -895,8 +869,6 @@ function viewUpdate() {
  * Interaction handlers
  * ------------------------------------------------------------------ */
 document.getElementById('topbar').addEventListener('click', (event) => {
-  const regionBtn = event.target.closest('[data-region]')
-  if (regionBtn) { S.region = regionBtn.dataset.region; S.login = null; render(); return }
   if (event.target.closest('#btn-refresh')) void refreshSnapshot()
 })
 document.getElementById('tabs').addEventListener('click', (event) => {
@@ -1146,7 +1118,7 @@ async function pollLogin() {
       if (data.ok) {
         S.login.status = 'done'; S.login.name = data.login.name || ''
         toast('登录成功：' + (data.login.name || data.login.accountId || ''))
-        // 登录成功后自动刷新该区域的模型目录，使「接入」tab 可复制的 Model ID 立即联动。
+  // 登录成功后自动刷新模型目录，使「接入」tab 可复制的 Model ID 立即联动。
         void refreshCatalogSilently(S.login.region)
       } else {
         S.login.status = 'error'; S.login.error = data.error || (data.login && data.login.error) || '登录失败'

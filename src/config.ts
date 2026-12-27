@@ -28,7 +28,7 @@ export const DEFAULT_GATEWAY_HOST = GATEWAY_DEFAULTS.HOST
 /** Prefix of the generated local API key (recognizable as "not an upstream token"). */
 export const LOCAL_KEY_PREFIX = 'wbw-'
 
-/** One region's account-pool policy (independent for 国内版 and 国际版). */
+/** Account-pool policy for the single supported region. */
 export interface WorkBuddyRegionPoolConfig {
   /** Whether this region's account pool is active. */
   enabled: boolean
@@ -67,7 +67,7 @@ export interface WorkBuddyRegionConfig {
   imageModelIds?: string[]
   /** This region's account-pool settings. */
   pool: WorkBuddyRegionPoolConfig
-  /** Claim the daily check-in reward automatically (国内版 only; ignored for 国际版). */
+  /** Claim the daily check-in reward automatically. */
   autoCheckin: boolean
   /** Redeem claimable growth streak tiers automatically. */
   growthRedeem: boolean
@@ -78,8 +78,8 @@ export interface WorkBuddyRegionConfig {
 }
 
 export interface QoderWorkBuddyConfig {
-  /** Schema revision. v2 removed the legacy top-level `pool` / `accounts` blocks. */
-  version: 2
+  /** Schema revision. v3 is single-region (CN) only. */
+  version: 3
   gateway: {
     host: string
     port: number
@@ -88,9 +88,8 @@ export interface QoderWorkBuddyConfig {
     /** Whether the in-plugin auto-start (MCP + SessionStart hook) may bring the gateway up. */
     autoStart: boolean
   }
-  /** Region used for an unprefixed model id when both regions are available. */
-  defaultRegion: 'auto' | WorkBuddyRegion
-  regions: { cn: WorkBuddyRegionConfig; global: WorkBuddyRegionConfig }
+  /** Single region configuration (the plugin targets the CN gateway only). */
+  regions: { cn: WorkBuddyRegionConfig }
   request: {
     /** Move trailing injected user blocks before the real prompt (usage-page display). */
     keepPromptLast: boolean
@@ -194,15 +193,14 @@ export function generateLocalApiKey(): string {
 
 export function defaultConfig(): QoderWorkBuddyConfig {
   return {
-    version: 2,
+    version: 3,
     gateway: {
       host: DEFAULT_GATEWAY_HOST,
       port: DEFAULT_GATEWAY_PORT,
       apiKey: '',
       autoStart: true,
     },
-    defaultRegion: 'auto',
-    regions: { cn: baseRegionConfig(), global: baseRegionConfig() },
+    regions: { cn: baseRegionConfig() },
     request: {
       keepPromptLast: false,
       channelPerturbation: 'failure',
@@ -223,9 +221,6 @@ export function normalizeConfig(value: unknown): QoderWorkBuddyConfig {
   const regions = isRecord(raw['regions']) ? raw['regions'] : {}
 
   const port = Math.trunc(num(gateway['port'], defaults.gateway.port))
-  const defaultRegionRaw = raw['defaultRegion']
-  const defaultRegion: QoderWorkBuddyConfig['defaultRegion'] =
-    defaultRegionRaw === 'cn' || defaultRegionRaw === 'global' ? defaultRegionRaw : 'auto'
   const perturbation = request['channelPerturbation']
   const channelPerturbation: QoderWorkBuddyConfig['request']['channelPerturbation'] =
     perturbation === 'off' || perturbation === 'always' ? perturbation : 'failure'
@@ -233,17 +228,15 @@ export function normalizeConfig(value: unknown): QoderWorkBuddyConfig {
   const wireProfile = wireProfileRaw === 'balanced' || wireProfileRaw === 'conservative' ? wireProfileRaw : undefined
 
   return {
-    version: 2,
+    version: 3,
     gateway: {
       host: str(gateway['host'], defaults.gateway.host),
       port: port >= 1024 && port <= 65535 ? port : defaults.gateway.port,
       apiKey: str(gateway['apiKey'], ''),
       autoStart: bool(gateway['autoStart'], defaults.gateway.autoStart),
     },
-    defaultRegion,
     regions: {
       cn: parseRegionConfig(regions['cn']),
-      global: parseRegionConfig(regions['global']),
     },
     request: {
       keepPromptLast: bool(request['keepPromptLast'], defaults.request.keepPromptLast),

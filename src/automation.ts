@@ -85,7 +85,7 @@ export async function runSweep(
   options: SweepOptions,
 ): Promise<AutomationEntry[]> {
   const entries: AutomationEntry[] = []
-  const regions: WorkBuddyRegion[] = options.region === undefined ? ['cn', 'global'] : [options.region]
+  const regions: WorkBuddyRegion[] = options.region === undefined ? ['cn'] : [options.region]
   for (const region of regions) {
     if (config.regions[region].enabled === false) continue
     const stack = stacks[region]
@@ -254,9 +254,8 @@ const AUTOMATION_FIRST_RUN_MS = AUTOMATION.FIRST_RUN_MS
 
 /**
  * Start the periodic care tasks inside the gateway daemon. The switches live
- * in each region's own config (`regions.<region>.*`) and are read on every
- * tick, so toggling a flag in the panel takes effect without a restart —
- * editing 国内版 never changes 国际版. Returns a stop function.
+ * in `config.regions.cn` and are read on every tick, so toggling a flag in the
+ * panel takes effect without a restart. Returns a stop function.
  */
 export function startAutomationScheduler(
   config: QoderWorkBuddyConfig,
@@ -268,26 +267,22 @@ export function startAutomationScheduler(
 
   const tick = async (): Promise<void> => {
     if (stopped || running) return
-    const enabledActions = (region: WorkBuddyRegion): { checkin: boolean; redeem: boolean; activate: boolean; refresh: boolean } => {
-      const rc = config.regions[region]
+    const enabledActions = (_region: WorkBuddyRegion): { checkin: boolean; redeem: boolean; activate: boolean; refresh: boolean } => {
+      const rc = config.regions.cn
       return {
-        // Both regions expose the daily check-in; the reward amount comes from upstream.
         checkin: rc.autoCheckin === true,
         redeem: rc.growthRedeem === true,
         activate: rc.growthActivity === true,
-        // Background credential renewal (opt-out; true unless explicitly disabled).
         refresh: rc.refreshCredentials !== false,
       }
     }
-    if (!(['cn', 'global'] as const).some(region => {
-      const flags = enabledActions(region)
-      return flags.checkin || flags.redeem || flags.activate || flags.refresh
-    })) return
+    const initialFlags = enabledActions('cn')
+    if (!initialFlags.checkin && !initialFlags.redeem && !initialFlags.activate && !initialFlags.refresh) return
     running = true
     try {
       const state = await readState()
-      for (const region of ['cn', 'global'] as const) {
-        if (config.regions[region].enabled === false) continue
+      for (const region of ['cn'] as const) {
+        if (config.regions.cn.enabled === false) continue
         const flags = enabledActions(region)
         const pending: Array<{ action: AutomationAction; option: Partial<SweepOptions> }> = []
         if (flags.checkin) pending.push({ action: 'checkin', option: { checkin: true } })

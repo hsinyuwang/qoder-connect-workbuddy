@@ -107,19 +107,17 @@ export function tokenMatches(header: string | string[] | undefined, apiKey: stri
   return timingSafeEqual(a, b)
 }
 
-/** Region-prefixed canonical gateway id for one upstream model id. */
-export function canonicalModelId(region: WorkBuddyRegion, upstreamModelId: string): string {
-  return region === 'global' ? `global/${upstreamModelId}` : upstreamModelId
+/** Canonical gateway id for one upstream model id (single-region build: plain id). */
+export function canonicalModelId(_region: WorkBuddyRegion, upstreamModelId: string): string {
+  return upstreamModelId
 }
 
 /**
  * Map a requested model id onto a region + upstream model id.
  *
- * - `global/<id>` always means the international region.
- * - `cn/<id>` always means the mainland region.
- * - a bare id: `defaultRegion` when the user pinned one, else CN when this
- *   region is enabled, signed in and knows the model (or when CN is simply the
- *   only region with accounts), otherwise global.
+ * Single-region build: only the CN gateway is supported. A bare id or a legacy
+ * `cn/<id>` prefix is accepted when the region is enabled, signed in and knows
+ * the model; anything else (including `global/<id>`) resolves to undefined.
  */
 export function resolveModelTarget(
   requested: string,
@@ -130,36 +128,13 @@ export function resolveModelTarget(
   },
 ): ModelTarget | undefined {
   const trimmed = requested.trim()
-  if (trimmed === '') return undefined
-  if (trimmed.startsWith('global/')) {
-    const id = trimmed.slice('global/'.length)
-    return id === '' ? undefined : { region: 'global', upstreamModelId: id, canonicalId: trimmed }
-  }
-  if (trimmed.startsWith('cn/')) {
-    const id = trimmed.slice('cn/'.length)
-    return id === '' ? undefined : { region: 'cn', upstreamModelId: id, canonicalId: trimmed }
-  }
+  if (trimmed === '' || trimmed.startsWith('global/')) return undefined
+  const id = trimmed.startsWith('cn/') ? trimmed.slice('cn/'.length) : trimmed
+  if (id === '') return undefined
   const { config, regionHasAccounts, modelIdsInRegion } = options
-  const usable = (region: WorkBuddyRegion): boolean =>
-    config.regions[region].enabled !== false && regionHasAccounts[region]
-  const preferred = config.defaultRegion
-  if (preferred !== 'auto') {
-    if (usable(preferred) && modelIdsInRegion(preferred, trimmed)) {
-      return { region: preferred, upstreamModelId: trimmed, canonicalId: canonicalModelId(preferred, trimmed) }
-    }
-    const other: WorkBuddyRegion = preferred === 'cn' ? 'global' : 'cn'
-    if (usable(other) && modelIdsInRegion(other, trimmed)) {
-      return { region: other, upstreamModelId: trimmed, canonicalId: canonicalModelId(other, trimmed) }
-    }
-    return undefined
-  }
-  // auto: a model known to exactly one usable region wins; when both know it,
-  // CN first (its ids are the canonical bare ids).
-  const cnKnown = usable('cn') && modelIdsInRegion('cn', trimmed)
-  const globalKnown = usable('global') && modelIdsInRegion('global', trimmed)
-  if (cnKnown) return { region: 'cn', upstreamModelId: trimmed, canonicalId: trimmed }
-  if (globalKnown) return { region: 'global', upstreamModelId: trimmed, canonicalId: canonicalModelId('global', trimmed) }
-  return undefined
+  const usable = config.regions.cn.enabled !== false && regionHasAccounts.cn === true
+  if (!usable || !modelIdsInRegion('cn', id)) return undefined
+  return { region: 'cn', upstreamModelId: id, canonicalId: canonicalModelId('cn', id) }
 }
 
 function readBody(req: IncomingMessage): Promise<Buffer> {
@@ -390,52 +365,37 @@ export async function startGateway(options: GatewayOptions): Promise<GatewayHand
       if (fresh.gateway.apiKey === '') fresh.gateway.apiKey = config.gateway.apiKey
       config.gateway.apiKey = fresh.gateway.apiKey
       config.gateway.autoStart = fresh.gateway.autoStart
-      config.defaultRegion = fresh.defaultRegion
       config.regions = fresh.regions
       config.request = fresh.request
       config.catalog = fresh.catalog
-      for (const region of ['cn', 'global'] as const) {
-        stacks[region].applyRegionConfig(fresh.regions[region])
-        stacks[region].selectAccount(fresh.regions[region].accountId)
-      }
+      stacks.cn.applyRegionConfig(fresh.regions.cn)
+      stacks.cn.selectAccount(fresh.regions.cn.accountId)
     } catch {
       // A torn or invalid edit keeps the previous in-memory configuration.
     }
   }
 
-  /** Regions that are switched on and have at least one local account. */
+  /** Whether the CN region is switched on and has at least one local account. */
   async function regionAvailability(): Promise<Record<WorkBuddyRegion, boolean>> {
-    const out: Record<WorkBuddyRegion, boolean> = { cn: false, global: false }
-    await Promise.all((['cn', 'global'] as const).map(async region => {
-      if (config.regions[region].enabled === false) return
+    let available = false
+    if (config.regions.cn.enabled !== false) {
       try {
-        out[region] = (await stacks[region].accounts()).length > 0
+        available = (await stacks.cn.accounts()).length > 0
       } catch {
-        out[region] = false
+        available = false
       }
-    }))
-    return out
+    }
+    return { cn: available } as Record<WorkBuddyRegion, boolean>
   }
 
   /** All gateway-visible models, refreshing catalogs in parallel with a wait bound. */
   async function listAllModels(): Promise<Array<ReturnType<WorkBuddyStack['models']>[number] & { gatewayId: string; ownedBy: string }>> {
     const available = await regionAvailability()
-    await Promise.race([
-      Promise.all((['cn', 'global'] as const).map(async region => {
-        if (!available[region]) return
-        await stacks[region].ensureCatalog()
-      })),
-      delay(CATALOG_WAIT_MS),
-    ])
+    if (available.cn) await Promise.race([stacks.cn.ensureCatalog(), delay(CATALOG_WAIT_MS)])
     const rows: Array<ReturnType<WorkBuddyStack['models']>[number] & { gatewayId: string; ownedBy: string }> = []
-    for (const region of ['cn', 'global'] as const) {
-      if (!available[region]) continue
-      for (const model of stacks[region].models()) {
-        rows.push({
-          ...model,
-          gatewayId: canonicalModelId(region, model.id),
-          ownedBy: region === 'cn' ? 'workbuddy' : 'workbuddy-global',
-        })
+    if (available.cn) {
+      for (const model of stacks.cn.models()) {
+        rows.push({ ...model, gatewayId: canonicalModelId('cn', model.id), ownedBy: 'workbuddy' })
       }
     }
     return rows
@@ -511,13 +471,13 @@ export async function startGateway(options: GatewayOptions): Promise<GatewayHand
       modelIdsInRegion,
     })
     if (target === undefined) {
-      const known = [...stacks.cn.models(), ...stacks.global.models()]
-      writeError(res, 404, `model "${requestedModel}" is not offered by any signed-in WorkBuddy region. Available: ${known.map(model => canonicalModelId(model.region, model.id)).join(', ') || '(none)'}`, 'invalid_request_error', 'model_not_found')
+      const known = stacks.cn.models()
+      writeError(res, 404, `model "${requestedModel}" is not offered by the signed-in WorkBuddy account. Available: ${known.map(model => model.id).join(', ') || '(none)'}`, 'invalid_request_error', 'model_not_found')
       return
     }
     const stack = stacks[target.region]
     if (!available[target.region]) {
-      writeError(res, 401, `no WorkBuddy account is signed in for the ${target.region} region`, 'not_signed_in', 'not_signed_in')
+      writeError(res, 401, 'no WorkBuddy account is signed in', 'not_signed_in', 'not_signed_in')
       return
     }
 
@@ -669,7 +629,6 @@ export async function startGateway(options: GatewayOptions): Promise<GatewayHand
             uptimeMs: Date.now() - startedAt,
             regions: {
               cn: { enabled: config.regions.cn.enabled !== false, accounts: available.cn, models: stacks.cn.models().length },
-              global: { enabled: config.regions.global.enabled !== false, accounts: available.global, models: stacks.global.models().length },
             },
           })
           return
@@ -681,8 +640,9 @@ export async function startGateway(options: GatewayOptions): Promise<GatewayHand
             writeError(res, 401, 'invalid or missing local API key (Authorization: Bearer <key>)', 'invalid_request_error', 'invalid_api_key')
             return
           }
-          const regionStats = (region: 'cn' | 'global'): Record<string, unknown> => {
-            const s = stacks[region].stats
+          const regionStats = (region: WorkBuddyRegion): Record<string, unknown> => {
+            const stack = stacks[region]
+            const s = stack.stats
             return {
               stats: {
                 requests: s.requests,
@@ -696,14 +656,14 @@ export async function startGateway(options: GatewayOptions): Promise<GatewayHand
                   credits: Math.round(row.credits * 1e6) / 1e6,
                 })),
               },
-              probes: stacks[region].probesList(),
+              probes: stack.probesList(),
             }
           }
           writeJson(res, 200, {
             name: 'qoder-connect-workbuddy',
             uptimeMs: Date.now() - startedAt,
             nowMs: Date.now(),
-            regions: { cn: regionStats('cn'), global: regionStats('global') },
+            regions: { cn: regionStats('cn') },
           })
           return
         }
@@ -714,12 +674,8 @@ export async function startGateway(options: GatewayOptions): Promise<GatewayHand
             writeError(res, 401, 'invalid or missing local API key (Authorization: Bearer <key>)', 'invalid_request_error', 'invalid_api_key')
             return
           }
-          const regionParam = url.searchParams.get('region')
-          const targets = regionParam === 'cn' || regionParam === 'global'
-            ? [regionParam] as const
-            : ['cn', 'global'] as const
-          await Promise.all(targets.map(region => stacks[region].clearProbes()))
-          writeJson(res, 200, { ok: true, cleared: [...targets] })
+          await stacks.cn.clearProbes()
+          writeJson(res, 200, { ok: true, cleared: ['cn'] })
           return
         }
         if (!path.startsWith('/v1/')) {
