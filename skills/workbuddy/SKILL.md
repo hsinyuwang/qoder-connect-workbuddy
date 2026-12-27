@@ -1,6 +1,6 @@
 ---
 name: workbuddy
-version: 0.4.1
+version: 0.4.2
 description: Use WorkBuddy models, credits and media tools through the workbuddy MCP tools — list models and credit multipliers, ask a model, read credits, web search, generate images/videos, daily check-in, switch accounts — and explain how to route Qoder custom models through the local gateway.
 description_zh: 通过 workbuddy MCP 工具使用 WorkBuddy 模型、积分与媒体能力：查看模型和积分倍率、让模型回答、查询积分、联网搜索、生图/生视频、每日签到、切换账号；并说明如何把 WorkBuddy 配成 Qoder 的主模型。
 user-invocable: true

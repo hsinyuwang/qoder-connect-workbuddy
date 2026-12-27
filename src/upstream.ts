@@ -77,7 +77,7 @@ import { batchModelIds, parseBusyLevels } from './busy.ts'
 import type { WorkBuddyBusyLevel } from './busy.ts'
 
 /** WorkBuddy region selected by the credential's login domain. */
-export type WorkBuddyRegion = 'cn' | 'global'
+export type WorkBuddyRegion = 'cn'
 
 /** Upstream failure classes the shim maps onto distinct HTTP answers. */
 export type UpstreamErrorKind =
@@ -1872,68 +1872,20 @@ export function parseUpstreamErrorDetail(body: string): UpstreamErrorDetail | un
  * `codebuddy.ai` spelling sent those tokens to the CN gateway, which rejected
  * them at the openresty layer with an HTML 401.
  */
-export function regionOf(domain: string): WorkBuddyRegion {
-  const lowered = domain.trim().toLowerCase()
-  if (lowered === 'workbuddy.ai' || lowered.endsWith('.workbuddy.ai')) return 'global'
-  if (lowered === 'codebuddy.ai' || lowered.endsWith('.codebuddy.ai')) return 'global'
+export function regionOf(_domain: string): WorkBuddyRegion {
   return 'cn'
 }
 
-/**
- * The STRICT counterpart of {@link regionOf}: a region's domain only when it is
- * positively recognised, `undefined` for anything else.
- *
- * `regionOf`'s catch-all is deliberate — the CN product is single-homed, so an
- * unrecognised spelling is treated as CN and a real (if oddly written) CN
- * credential still resolves. That reasoning holds only for a domain the
- * UPSTREAM issued. It does not hold for a value read out of a file someone
- * handed the plugin: there "unrecognised" means "cannot be classified", and
- * calling it CN would file a foreign or spoofed credential in the CN vault.
- * Import gates must use this, not {@link regionOf}.
- *
- * Both sides are matched on their registrable domain, so a bare host and any
- * subdomain qualify while a lookalike such as `codebuddy.cn.evil.com` cannot.
- *
- * `copilot.tencent.com` is NOT a third product — it is this plugin's OWN CN
- * chat gateway (`CN_CHAT_BASE`), and the credential's `domain` field carries it
- * verbatim on real records. Refusing it here made the plugin reject its own
- * export: the card exported 8 accounts, and re-importing that file skipped the
- * three whose `domain` was the gateway. It cannot be spoofed into the wrong
- * region by being recognised here — it names the CN gateway, so admitting it is
- * the same decision as admitting `workbuddy.cn`.
- */
+/** Strict CN domain recognition (undefined for unknown domains). */
 export function knownRegionOf(domain: string): WorkBuddyRegion | undefined {
   const lowered = domain.trim().toLowerCase()
   if (lowered === '') return undefined
-  if (lowered === 'workbuddy.ai' || lowered.endsWith('.workbuddy.ai')) return 'global'
-  if (lowered === 'codebuddy.ai' || lowered.endsWith('.codebuddy.ai')) return 'global'
-  // The CN product signs in under BOTH brand spellings — `workbuddy.cn` and
-  // `codebuddy.cn` (and their www/subdomain forms) all appear in real
-  // credentials and in sibling tools' export files, so both must classify as
-  // CN or valid exports would be refused. Matching the registrable domain
-  // admits a bare host and any subdomain while a lookalike such as
-  // `codebuddy.cn.evil.com` still cannot pass.
   if (lowered === 'workbuddy.cn' || lowered.endsWith('.workbuddy.cn')) return 'cn'
   if (lowered === 'codebuddy.cn' || lowered.endsWith('.codebuddy.cn')) return 'cn'
-  // The CN chat gateway itself, which real credentials name as their domain.
   if (lowered === 'copilot.tencent.com' || lowered.endsWith('.copilot.tencent.com')) return 'cn'
   return undefined
 }
 
-/**
- * Gateway for a global credential.
- *
- * International accounts are NOT interchangeable across brand domains: a token
- * issued at `codebuddy.ai` is rejected by the `workbuddy.ai` gateway (and vice
- * versa), so the base must follow the credential's OWN domain rather than a
- * single hardcoded host. Anything unrecognised falls back to `workbuddy.ai`,
- * the desktop app's gateway.
- */
-export function globalBase(domain: string): string {
-  const lowered = domain.trim().toLowerCase()
-  if (lowered === 'codebuddy.ai' || lowered.endsWith('.codebuddy.ai')) return 'https://www.codebuddy.ai'
-  return GLOBAL_BASE
-}
 
 /**
  * The CN gateway base for this process, resolved ONCE at construction.
@@ -1949,13 +1901,11 @@ export function globalBase(domain: string): string {
  * builders. The class also swaps it when the setting changes (the mount
  * reconstructs the client on a volatile update).
  */
-function chatBase(credential: WorkBuddyCredential, cnBase?: string): string {
-  if (regionOf(credential.domain) === 'global') return globalBase(credential.domain)
+function chatBase(_credential: WorkBuddyCredential, cnBase?: string): string {
   return cnBase === undefined || cnBase === '' ? CN_CHAT_BASE : cnBase
 }
 
-function billingBase(credential: WorkBuddyCredential, cnBase?: string): string {
-  if (regionOf(credential.domain) === 'global') return globalBase(credential.domain)
+function billingBase(_credential: WorkBuddyCredential, cnBase?: string): string {
   // The billing host follows the override too, and MUST: in the network #220 is
   // about, `www.codebuddy.cn` is filtered on the same SNI rule as
   // `copilot.tencent.com` (the reporter measured all three CN brand hosts
@@ -1973,8 +1923,8 @@ export function growthHostOf(credential: WorkBuddyCredential, cnBase?: string): 
   return billingBase(credential, cnBase)
 }
 
-function originReferer(credential: WorkBuddyCredential): string {
-  return regionOf(credential.domain) === 'global' ? globalBase(credential.domain) : CN_BILLING_BASE
+function originReferer(_credential: WorkBuddyCredential): string {
+  return CN_BILLING_BASE
 }
 
 /**
@@ -2443,7 +2393,7 @@ const ATTRIBUTION_CLIENT_NAME = 'WorkBuddy'
  * 也最常被用来做聚类的一维——顺手对齐没有成本。
  */
 function acceptLanguageOf(credential: WorkBuddyCredential): string {
-  return regionOf(credential.domain) === 'global' ? 'en-US' : 'zh-CN'
+  return 'zh-CN'
 }
 
 /**
@@ -6395,93 +6345,6 @@ export class WorkBuddyUpstreamClient {
     keepModelIds: readonly string[] = [],
   ): Promise<WorkBuddyCatalogRead> {
     const timeout = signal ?? AbortSignal.timeout(JSON_TIMEOUT_MS)
-    const global = regionOf(credential.domain) === 'global'
-    if (global) {
-      /**
-       * Read the global product configuration ONCE per client channel, then
-       * merge. Both reads are the same endpoint and differ ONLY in
-       * `User-Agent`, which is the header that selects the channel; both are
-       * read-only GETs that spend no credits.
-       *
-       * Neither document is a superset of the other (see
-       * {@link mergeModelRosters}), so reading one of them is what left the
-       * CLI's own free `deepseek-v4.1-flash` row invisible while it was
-       * perfectly usable through this plugin's chat path.
-       */
-      const readChannel = async (userAgent: string): Promise<readonly WorkBuddyUpstreamModel[]> => {
-        const response = await fetch(`${globalBase(credential.domain)}${GLOBAL_CONFIG_PATH}`, {
-          headers: {
-            'Authorization': `Bearer ${credential.accessToken}`,
-            'Accept': 'application/json',
-            // 账号身份头（不是归属头，见下）：`/v3/config` 按账号作答，少了它
-            // 企业账号会被答成个人名册。见 `catalogIdentityHeaders`。
-            ...catalogIdentityHeaders(credential),
-            // 这一处**刻意不加的是归属头**（`X-Device-Token` 那一类）。`/v3/config`
-            // 不是"客户端在替用户做事"，而是读一份产品配置：它的字节是逐条实测过的
-            // （UA 选通道，其余头固定），而 P0.5 的收益是在 chat 上量的。给一次元数据读
-            // 加上归属头，只会多几个能被比对的落点，换不来任何东西——与
-            // `fetchModelBusy` 同一条规则。账号身份头不在此列：它改变的是**答什么**，
-            // 不是**谁在问**。
-            'X-Product': 'SaaS',
-            'X-Requested-With': 'XMLHttpRequest',
-            'Connection': 'close',
-            'User-Agent': userAgent,
-          },
-          signal: timeout,
-        })
-        const envelope = await this.readEnvelopeFor(response, credential)
-        if (!response.ok || envelope.code !== 0) throw envelopeError(response.status, envelope, provenanceOf(credential))
-        const data = typeof envelope.data === 'object' && envelope.data !== null
-          ? envelope.data as Record<string, unknown>
-          : {}
-        return withPromos(selectCliModels(data['models'], data['agents'], keepModelIds), data)
-      }
-      /**
-       * Fail-soft in ONE direction only. If the CLI read fails the app document
-       * alone is still a usable roster, so fall back to it rather than
-       * disarming the provider. If the APP read fails the CLI roster is already
-       * a complete answer and is returned as-is — reported through
-       * `onFallback` rather than swallowed, because the desktop-only rows then
-       * disappear from the picker and that is worth a log line.
-       *
-       * ⚠️ A FALLBACK IS A DOWNGRADE, AND IT SAYS SO (issue #288). The two
-       * documents publish different rosters, so the answer built from the
-       * surviving one is missing every row the refused one published — the
-       * CLI-only rows (`fast-model`, `balanced-model`, `primary-model`,
-       * `deepseek-v4.1-flash`, `hy4-preview`, …) are exactly what the app
-       * document does not carry. That roster was then filtered by the user's
-       * own selection, so a rate limit could empty the model picker down to
-       * one or two rows, with the profile still holding the full directory and
-       * nothing on screen to explain the difference.
-       *
-       * So the answer now carries WHICH document was refused and what the
-       * upstream said, and the caller keeps the saved directory's rows beside
-       * the surviving ones. The log line stays; it is just no longer the ONLY
-       * place the fact exists.
-       */
-      let cliRoster: readonly WorkBuddyUpstreamModel[]
-      try {
-        cliRoster = await readChannel(CATALOG_CLI_UA)
-      } catch (error: unknown) {
-        this.onFallback?.(
-          `global CLI catalog ${GLOBAL_CONFIG_PATH} failed; using the app document only: `
-          + (error instanceof Error ? error.message : String(error)),
-        )
-        const appRoster = await readChannel(APP_CHANNEL_UA)
-        return { models: appRoster, degraded: { missing: 'cli', used: 'app', body: upstreamBodyOf(error) } }
-      }
-      let appRoster: readonly WorkBuddyUpstreamModel[]
-      try {
-        appRoster = await readChannel(APP_CHANNEL_UA)
-      } catch (error: unknown) {
-        this.onFallback?.(
-          `global app catalog ${GLOBAL_CONFIG_PATH} failed; using the CLI document only: `
-          + (error instanceof Error ? error.message : String(error)),
-        )
-        return { models: cliRoster, degraded: { missing: 'app', used: 'cli', body: upstreamBodyOf(error) } }
-      }
-      return { models: mergeModelRosters(cliRoster, appRoster) }
-    }
     const readCatalog = async (path: string): Promise<readonly WorkBuddyUpstreamModel[]> => {
       const response = await fetch(`${chatBase(credential, this.cnBaseOf())}${path}`, {
         headers: {
@@ -6603,7 +6466,7 @@ export class WorkBuddyUpstreamClient {
      * no image model" for an account whose app offers one. CN keeps
      * {@link PRODUCT_UA} untouched; there it is the correct app channel.
      */
-    const mediaChannelUA = regionOf(credential.domain) === 'global' ? APP_CHANNEL_UA : PRODUCT_UA
+    const mediaChannelUA = PRODUCT_UA
     const readMedia = async (path: string): Promise<readonly WorkBuddyMediaModel[]> => {
       const response = await fetch(`${chatBase(credential, this.cnBaseOf())}${path}`, {
         headers: {
@@ -6634,8 +6497,7 @@ export class WorkBuddyUpstreamClient {
       // propagates. The global gateway DOES publish one (measured 2026-10-25,
       // `hy-image-3.5`), so this fallback is a CN-only compatibility path, not a
       // statement about what media models exist where.
-      if (regionOf(credential.domain) === 'global') throw error
-      this.onFallback?.(
+        this.onFallback?.(
         `CN media catalog ${GLOBAL_CONFIG_PATH} failed; falling back to ${MODELS_CATALOG_PATH}: `
         + (error instanceof Error ? error.message : String(error)),
       )

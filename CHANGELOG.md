@@ -1,5 +1,13 @@
 # 更新日志
 
+## 0.4.2
+
+- 专项清理（CN 单路径化底层模块）：
+  - `upstream.ts`：`WorkBuddyRegion` 收敛为 `'cn'`；`regionOf` 固定返回 CN；`knownRegionOf` 仅识别 CN 域名；删除 `globalBase()`；
+    `chatBase / billingBase / originReferer / 语言头 / 媒体 UA` 移除 global 分支；`fetchModels` 删除不可达的国际版双文档读取分支（仅保留 CN `/v3/config` + fallback）；
+  - `web-search.ts`：移除 `globalBase` 依赖与 global 分支；
+  - 保留 CN 覆盖网关（cnBase）与全部现有能力；测试 59 个全部通过。
+
 ## 0.4.1
 
 - 死代码清理（CN 单区域）：

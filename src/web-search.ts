@@ -29,7 +29,7 @@
 
 import { credentialOwnerOf, type WorkBuddyCredential } from './auth.ts'
 import { isRenewableCredentialOwner } from './credential-owner.ts'
-import { globalBase, regionOf } from './upstream.ts'
+import { regionOf } from './upstream.ts'
 
 /** 本 provider 注册的 id。与任何第三方插件的 id 都不相同，避免撞车。 */
 export const WORKBUDDY_SEARCH_PROVIDER_ID = 'dsh-connect-workbuddy-search'
@@ -41,7 +41,7 @@ export const WORKBUDDY_SEARCH_PROVIDER_TITLE = 'WorkBuddy（本插件登录态�
 const SEARCH_PATH = '/agenttool/v1/search'
 /** 综述路径：SSE agentic 检索。 */
 const AGENTIC_SEARCH_PATH = '/agenttool/v1/agentic_search'
-/** 默认网关（CN）。`globalBase` 处理国际区各品牌域名。 */
+/** 默认网关（CN）。 */
 const CN_BASE = 'https://copilot.tencent.com'
 
 /** 综述模式的 SSE 读取上限：一次综述实测 10–60 秒，留足余量。 */
@@ -118,7 +118,6 @@ export class WorkBuddyWebSearchError extends Error {
 
 /** 凭据按自己的 domain 选网关；CN 允许设置里覆盖的网关。 */
 function baseFor(credential: WorkBuddyCredential, cnBase?: string): string {
-  if (regionOf(credential.domain) === 'global') return globalBase(credential.domain)
   return cnBase === undefined || cnBase === '' ? CN_BASE : cnBase
 }
 
