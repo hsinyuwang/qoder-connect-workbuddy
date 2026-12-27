@@ -17,7 +17,6 @@ test('bumpUsageStats persists per-region and per-model counters; corrupt file re
     assert.equal(await readUsageStats(), undefined)
     await bumpUsageStats('cn', { requests: 2, successes: 1, failures: 1, failovers: 1, credits: 0.75, modelId: 'fast-model', modelRequests: 2, modelCredits: 0.75 })
     await bumpUsageStats('cn', { requests: 1, successes: 1, credits: 0.25, modelId: 'free-model', modelRequests: 1, modelCredits: 0.25 })
-    await bumpUsageStats('global', { requests: 1, successes: 1, credits: 2, modelId: 'gpt-5.6-sol', modelRequests: 1, modelCredits: 2 })
     const stats = await readUsageStats()
     assert.ok(stats !== undefined)
     assert.equal(stats.regions.cn.requests, 3)
@@ -27,8 +26,6 @@ test('bumpUsageStats persists per-region and per-model counters; corrupt file re
     assert.equal(stats.regions.cn.credits, 1)
     assert.deepEqual(stats.regions.cn.byModel['fast-model'], { requests: 2, credits: 0.75 })
     assert.deepEqual(stats.regions.cn.byModel['free-model'], { requests: 1, credits: 0.25 })
-    assert.equal(stats.regions.global.requests, 1)
-    assert.equal(stats.regions.global.credits, 2)
     assert.equal(hasUsage(stats.regions.cn), true)
     assert.equal(hasUsage(emptyRegionUsage()), false)
     // Concurrent bumps are serialised by the lock — no lost updates.
@@ -62,7 +59,6 @@ test('stack.chat + noteCredit write the shared usage file and buildSnapshot read
     })
     const stacks = createStacks(config, { warn: () => undefined, error: () => undefined }, {
       cn: { store: store as never, client: client as never, catalog: catalogOf('cn'), failoverGapMs: 5 },
-      global: { store: new FakeStore([]) as never, client: new FakeClient() as never, catalog: catalogOf('global'), failoverGapMs: 5 },
     })
     const outcome = await stacks.cn.chat(JSON.stringify({ model: 'fast-model', messages: [{ role: 'user', content: 'hi' }] }), 'fast-model', new AbortController().signal)
     assert.equal(outcome.ok, true)
@@ -86,7 +82,6 @@ test('stack.chat + noteCredit write the shared usage file and buildSnapshot read
     const configAgain = await loadConfig({ ensureApiKey: false })
     const freshStacks = createStacks(configAgain, { warn: () => undefined, error: () => undefined }, {
       cn: { store: new FakeStore([]) as never, client: new FakeClient() as never, catalog: catalogOf('cn') },
-      global: { store: new FakeStore([]) as never, client: new FakeClient() as never, catalog: catalogOf('global') },
     })
     const snapshot2 = await buildSnapshot({ config: configAgain, stacks: freshStacks })
     const cn2 = (snapshot2['regions'] as Record<string, Record<string, unknown>>)['cn']!

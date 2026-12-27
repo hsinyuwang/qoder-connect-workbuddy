@@ -169,7 +169,6 @@ export function toModelRow(model: WorkBuddyModelInfo, region: WorkBuddyRegion): 
 export interface StackOptions {
   region: WorkBuddyRegion
   logger?: StackLogger
-  /** Global request switches (config.request). */
   request?: {
     usageIdentity?: boolean
     wireProfile?: 'balanced' | 'conservative'

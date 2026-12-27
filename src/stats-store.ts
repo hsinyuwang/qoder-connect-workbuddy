@@ -25,7 +25,7 @@ export interface RegionUsageStats {
 export interface UsageStatsFile {
   version: 1
   updatedAtMs: number
-  regions: Record<WorkBuddyRegion, RegionUsageStats>
+  regions: { cn: RegionUsageStats }
 }
 
 export interface UsageDelta {
@@ -45,7 +45,7 @@ export function emptyRegionUsage(): RegionUsageStats {
 }
 
 export function emptyUsageStats(): UsageStatsFile {
-  return { version: 1, updatedAtMs: 0, regions: { cn: emptyRegionUsage(), global: emptyRegionUsage() } }
+  return { version: 1, updatedAtMs: 0, regions: { cn: emptyRegionUsage() } }
 }
 
 export function usageStatsPath(): string {
@@ -90,7 +90,6 @@ export function normalizeUsageStats(value: unknown): UsageStatsFile {
     updatedAtMs: numberAt(raw['updatedAtMs']),
     regions: {
       cn: normalizeRegionUsage(regions['cn']),
-      global: normalizeRegionUsage(regions['global']),
     },
   }
 }

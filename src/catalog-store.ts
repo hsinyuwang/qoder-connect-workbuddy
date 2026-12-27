@@ -58,7 +58,7 @@ export function normalizeCatalogCache(value: unknown): CatalogCacheFile {
   const regions = typeof raw['regions'] === 'object' && raw['regions'] !== null && !Array.isArray(raw['regions'])
     ? raw['regions'] as Record<string, unknown>
     : {}
-  for (const region of ['cn', 'global'] as const) {
+  for (const region of ['cn'] as const) {
     const entry = regions[region]
     if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) continue
     const record = entry as Record<string, unknown>

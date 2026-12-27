@@ -224,7 +224,7 @@ export async function buildSnapshot(ctx: PanelContext): Promise<Record<string, u
       running: health.running === true,
       setupCommand: 'node bin/qoder-connect-workbuddy.mjs setup',
     },
-    config: {
+    config: {
       request: config.request,
       catalog: config.catalog,
       regions: config.regions,

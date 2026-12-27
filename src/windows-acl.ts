@@ -79,7 +79,6 @@
  * is also what broke the 1 s polling budget of
  * `tests/issue12-region-hiding.spec.ts` while this fix was being developed
  * (measured: the owner lookup plus the user lookup pushed a first vault write
- * past the budget, the startup refresh lost the race, and the global region
  * kept advertising its fallback models). One memoized `whoami` for the whole
  * process replaces a per-directory `Get-Acl`.
  *

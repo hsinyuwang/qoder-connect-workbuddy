@@ -1,5 +1,17 @@
 # 更新日志
 
+## 0.4.3
+
+- 底层模块 CN 单路径彻底清理（无残留 global 分支与注释）：
+  - 删除源码中 80 行提及 global / 国际版 / 国内版 的注释；
+  - `auth.ts`：移除 region 匹配分支、global 凭据候选路径、区域标签/参数文案；
+  - `oauth.ts`：删除国际版计费域名与 global 分支，登录始终指向 CN 网关；
+  - `probe-store.ts` / `stats-store.ts` / `catalog-store.ts`：持久化结构仅保留 `cn`；
+  - `catalog.ts`：删除 region 参数（`fallbackModelsFor()` / `WorkBuddyCatalog()` 无参）；
+  - `upstream.ts`：删除未使用的 `APP_CHANNEL_UA` / `CATALOG_CLI_UA`，`GLOBAL_CONFIG_PATH` 更名 `CONFIG_PATH`；
+  - `web-search.ts` 描述移除 CN/international 文案；`gateway.ts` 移除 `global/` 前缀特判；
+  - 仅保留宿主协议必需的入口键（`workbuddy_panel_global` / entrypoint `global`）与 JS 内置 `globalThis`；测试 59 个全部通过。
+
 ## 0.4.2
 
 - 专项清理（CN 单路径化底层模块）：

@@ -28,7 +28,7 @@ export interface AccountProbe {
 export interface AccountProbesFile {
   version: 1
   updatedAtMs: number
-  regions: Record<WorkBuddyRegion, AccountProbe[]>
+  regions: { cn: AccountProbe[] }
 }
 
 export function accountProbesPath(): string {
@@ -36,7 +36,7 @@ export function accountProbesPath(): string {
 }
 
 export function emptyAccountProbes(): AccountProbesFile {
-  return { version: 1, updatedAtMs: 0, regions: { cn: [], global: [] } }
+  return { version: 1, updatedAtMs: 0, regions: { cn: [] } }
 }
 
 function normalizeProbe(value: unknown): AccountProbe | undefined {
@@ -84,7 +84,6 @@ export function normalizeAccountProbes(value: unknown): AccountProbesFile {
     updatedAtMs: typeof raw['updatedAtMs'] === 'number' && Number.isFinite(raw['updatedAtMs']) ? raw['updatedAtMs'] : 0,
     regions: {
       cn: normalizeProbeList(regions['cn']),
-      global: normalizeProbeList(regions['global']),
     },
   }
 }

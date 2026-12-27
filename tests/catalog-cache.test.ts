@@ -21,7 +21,6 @@ test('live model catalog persists across fresh stacks, region switches and corru
         store: new FakeStore([{ choice: fakeChoice('acc1', { selected: true }), credential: fakeCredential('acc1') }]) as never,
         client: client as never,
       },
-      global: { store: new FakeStore([]) as never, client: new FakeClient() as never },
     }).cn
 
     const first = makeStack(new FakeClient({ models: liveModels }))
@@ -45,14 +44,8 @@ test('live model catalog persists across fresh stacks, region switches and corru
     assert.ok(second.models().some(model => model.id === 'live-only-model'))
     assert.equal(second.catalogFetchedAt(), fetchedAt)
 
-    // Region isolation: global cache stays absent/static.
+    // Only the single CN cache entry is persisted.
     assert.equal(await readCatalogCache('global'), undefined)
-
-    // Saving a region only touches that region.
-    await saveCatalogCache('global', { fetchedAtMs: 12345, models: [liveModels[0]!] })
-    const after = await readCatalogCache('cn')
-    assert.ok(after?.models.some(model => model.id === 'live-only-model'))
-    assert.equal((await readCatalogCache('global'))?.fetchedAtMs, 12345)
 
     // A corrupt cache file degrades gracefully to the static snapshot.
     await mkdir(dirname(catalogCachePath()), { recursive: true })

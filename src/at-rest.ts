@@ -28,7 +28,6 @@
  *   路径用 App 名拼成 `<bundle>/Contents/MacOS/WorkBuddy`——而两个真实 bundle
  *   的 `CFBundleExecutable` 都是 `Electron`，该路径并不存在。结果是 macOS 上
  *   加密凭据**永远**取不到密钥，用户却被报成「未登录」。现在二进制名向 bundle
- *   自己问（`macosBundleExecutable()`），候选含国际版 `WorkBuddy AI.app`，
  *   并允许 App 被归入 applications 目录的子目录——扫到的候选必须先用
  *   `CFBundleIdentifier` 确认身份才 `execFile`，因为**每个 Electron 应用的
  *   二进制都叫 `Electron`**，只按名字匹配就可能启动另一个产品。
@@ -123,7 +122,6 @@ const APP_EXECUTABLE_NAME = APP_EXECUTABLE_NAMES[0]!
  * macOS bundles the desktop app may be installed as, in probe order.
  *
  * `WorkBuddy.app` is the domestic build; `WorkBuddy AI.app` is the
- * international one, and a machine may carry either or both. The user-level
  * `~/Applications` location is included because macOS lets an app live there,
  * and installs have been observed under a subdirectory of /Applications too —
  * hence {@link findWorkbuddyAppExecutable}'s parent scan, which covers those
@@ -343,7 +341,6 @@ export function windowsRegistryAppExecutable(
  * Every executable path implied by the WorkBuddy uninstall registrations (#423).
  *
  * A machine can contain several WorkBuddy uninstall keys (old builds, domestic
- * and international side by side). Returning only the first `DisplayIcon` made
  * discovery stop at a stale path even when a later key named the live custom
  * drive install. Candidates are ordered by evidence strength and deduplicated;
  * callers probe each one instead of treating the first parse as the answer.
@@ -474,7 +471,6 @@ export function normalizeRegistryExecutable(value: string): string | undefined {
   const withoutIndex = unquoted.replace(/,\s*-?\d+\s*$/u, '')
   if (withoutIndex === '') return undefined
   // Either build's binary is a legitimate `DisplayIcon` target (issue #68): a
-  // registry value naming the international app must not be rejected as "some
   // other product's binary" and sent on to be launched.
   const base = win32.basename(withoutIndex).toLowerCase()
   // 版本化布局的注册表值可能直接指向 versions\<ver>\WorkBuddy-app.exe（#355），
@@ -603,7 +599,6 @@ export function workbuddyAppExecutableCandidates(
 /**
  * Bundle identifier PREFIXES the desktop app is signed with — `com.tencent.
  * workbuddy` (domestic, observed as `…workbuddy.mac`) and `com.workbuddy`
- * (international, observed as `com.workbuddy.workbuddy-ai`).
  *
  * Used to CONFIRM that a discovered bundle really is WorkBuddy before it is
  * launched. This matters because the discovery below scans directories and then

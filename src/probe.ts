@@ -10,8 +10,6 @@
  *
  *   1. **首条消息必须是 system。** 国际网关（`www.workbuddy.ai`）对
  *      `[{role:'user'}]` 一律返回 HTTP 400 / 业务码 11128
- *      (`first message is not system prompt`)。按国内版那样只发一条 user 消息
- *      去探测，会把**整个国际版误报成全部不可用**。所以探测请求总是带一条
  *      system 消息，两个网关都接受。
  *   2. **上游把限流恢复时间写在响应体里，不在响应头里。** 实测 200 响应头里没有
  *      `Retry-After`，也没有 `X-RateLimit-*`；但**被限流的 429 响应体里明确写着**
@@ -49,9 +47,7 @@ export const MODEL_BUSY_COOLDOWN_MS = 2 * 60_000
 /**
  * The system message every probe carries.
  *
- * Not decoration: the international gateway rejects a conversation that does not
  * start with a system message (see the module note). A probe that omitted it
- * would report every global model as broken.
  */
 export const PROBE_SYSTEM_PROMPT = 'You are a connectivity check. Reply with a single word.'
 
@@ -290,7 +286,6 @@ const RESET_STAMP
  *
  *   `您的使用量已超出频率限制，将在 2026-09-30 02:30:30 UTC+8 重置，您也可以切换其他模型继续使用。`
  *
- * International gateway, measured on the same code over the same account pool,
  * verbatim:
  *
  *   `usage exceeds frequency limit, but don't worry, your usage will reset at

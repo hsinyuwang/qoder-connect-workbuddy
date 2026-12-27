@@ -5,7 +5,6 @@
  * WHY A SEPARATE MODULE, AND WHY IT COSTS NO REQUEST. The upstream ships the
  * badges inside the SAME `/v3/config` document that already carries the model
  * roster: `data.modelPromotions` and `data.modelTiers` sit beside
- * `data.models` (observed on the global feed, 2026-10-21). The plugin already
  * reads that document for the roster, so drawing a promotion badge adds ZERO
  * upstream traffic — it only adds a parser, because the document is not a
  * clean list of promotions: the same `modelPromotions` array also carries
@@ -24,7 +23,6 @@
  * minute while it is open (it polls the usage route), so a window edge is
  * picked up within a minute without a second timer.
  *
- * THE SHAPES THIS PARSER ACCEPTS (all observed on the global feed's
  * `/v3/config`, 2026-10-21 — the CN feed publishes the same two arrays, with
  * Chinese labels and the extra fields listed at the end of this header):
  *
@@ -79,7 +77,6 @@
 export interface WorkBuddyPromoBadge {
   /**
    * The badge's own wording, region-localized ("限时免费" on the CN feed,
-   * "Free now" on the global one).
    */
   label: string
   /** The English wording, when the upstream publishes one. */

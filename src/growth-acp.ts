@@ -16,7 +16,6 @@
  *   - `session.link` may already end in `/acp` or `/api/v1/acp`; otherwise
  *     `/api/v1/acp` is appended. Normalizing twice must be a no-op.
  *   - The prompt is ONE short turn ("你好" by default). The CALLER chooses the
- *     model from the region's own catalog — CN and global rosters differ, so
  *     this module never hardcodes a model id.
  *   - Every network detail is injected (`fetch`, `now`, `sleep`) so the state
  *     machine is unit-testable with no Host, no clock, and no socket.
@@ -59,7 +58,6 @@ export interface GrowthAcpOptions {
   prompt?: string
   /** User-agent fragment for console requests. */
   userAgent?: string
-  /** Injected fetch (defaults to the global one). */
   fetch?: typeof globalThis.fetch
   /** Read today's heatmap, for the idempotency guard and post-send verify. */
   heatmap: GrowthHeatmapReader

@@ -8,7 +8,6 @@
  *
  * Routes:
  *   GET  /health                liveness + per-region counts (no secrets)
- *   GET  /v1/models             OpenAI model list (CN plain id, global `global/<id>`)
  *   GET  /v1/models/<id>        one model
  *   POST /v1/chat/completions   streaming (SSE pass-through) or non-streaming JSON
  *
@@ -117,7 +116,6 @@ export function canonicalModelId(_region: WorkBuddyRegion, upstreamModelId: stri
  *
  * Single-region build: only the CN gateway is supported. A bare id or a legacy
  * `cn/<id>` prefix is accepted when the region is enabled, signed in and knows
- * the model; anything else (including `global/<id>`) resolves to undefined.
  */
 export function resolveModelTarget(
   requested: string,
@@ -128,7 +126,7 @@ export function resolveModelTarget(
   },
 ): ModelTarget | undefined {
   const trimmed = requested.trim()
-  if (trimmed === '' || trimmed.startsWith('global/')) return undefined
+  if (trimmed === '') return undefined
   const id = trimmed.startsWith('cn/') ? trimmed.slice('cn/'.length) : trimmed
   if (id === '') return undefined
   const { config, regionHasAccounts, modelIdsInRegion } = options

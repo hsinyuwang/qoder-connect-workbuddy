@@ -35,7 +35,6 @@
  * the host's copies, and duplicating them into every profile would add two
  * packages to a market install to serve a CLI that runs a handful of times.
  * More importantly these two are pure, stateless, cordis-free utilities — no
- * service, no process-global state — so the host's copy and a local copy are
  * interchangeable, which is exactly what makes a fallback safe here. (Contrast
  * `@deepseek-ai/cordis` or pi-ai, where a second copy WOULD be wrong: cordis
  * carries the service registry, and pi-ai's generation changes context shape.)

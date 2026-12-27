@@ -96,7 +96,6 @@ export const MARKUP_TOKEN = `${FULLWIDTH_BAR}${FULLWIDTH_BAR}DSML${FULLWIDTH_BAR
 const BARS = `${FULLWIDTH_BAR}${FULLWIDTH_BAR}?`
 
 /**
- * The marker in any spelling, global (callers reset `lastIndex`).
  *
  * @see FULLWIDTH_BAR for why this is built rather than typed.
  */

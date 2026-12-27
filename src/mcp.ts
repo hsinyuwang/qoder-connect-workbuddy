@@ -285,7 +285,7 @@ function buildTools(config: QoderWorkBuddyConfig, stacks: Stacks, logger: StackL
         type: 'object',
         properties: {
           prompt: { type: 'string', description: 'The user prompt to send.' },
-          model: { type: 'string', description: 'Model id from workbuddy_list_models (e.g. "deepseek-v4.1-flash" or "global/gpt-5.6-sol"). Defaults to the region\'s recommended free/first model.' },
+          model: { type: 'string', description: 'Model id from workbuddy_list_models (e.g. "deepseek-v4.1-flash"). Defaults to the recommended free/first model.' },
           region: regionSchema,
           system: { type: 'string', description: 'Optional system prompt.' },
           images: { type: 'array', items: { type: 'string' }, description: 'Optional image inputs: http(s) URL, data URL, or local file path.' },
@@ -433,7 +433,7 @@ function buildTools(config: QoderWorkBuddyConfig, stacks: Stacks, logger: StackL
         type: 'object',
         properties: {
           prompt: { type: 'string' },
-          model: { type: 'string', description: 'Optional image model id (e.g. hunyuan-image-alpha / hy-image-3.5). Defaults to the region\'s first suitable model.' },
+          model: { type: 'string', description: 'Optional image model id (e.g. hunyuan-image-alpha / hy-image-3.5). Defaults to the first suitable model.' },
           size: { type: 'string', description: 'Optional WxH, e.g. "1024x1024".' },
           images: { type: 'array', items: { type: 'string' }, description: 'Optional reference images (file paths, data URLs, or URLs) for image-to-image.' },
           input_fidelity: { type: 'string' },

@@ -13,7 +13,6 @@
  *   本实现改为扫描整个 auth 目录，按 uin 去重为多个可选账号。跟随 App
  *   当前登录（live 文件）仍是默认行为；用户显式选择的账号被严格绑定，
  *   不因积分多少而切换，失效时也不会静默改选其他账号。
- *   另：store 可按区域（cn | global）限定可见账号 —— 国内版与国际版各持
  *   一个 store，账号、刷新、选择完全隔离；插件自有刷新副本也按区域分
  *   文件（`.workbuddy-auth.<region>.json`），双账号同时在线互不覆盖，
  *   旧的单文件 `.workbuddy-auth.json` 作为迁移源保留读取。
@@ -1730,8 +1729,8 @@ export class WorkBuddyCredentialStore {
   }
 
   /** Whether a credential's login domain belongs to this store's region. */
-  private matchesRegion(domain: string): boolean {
-    return this.region === undefined || regionOf(domain) === this.region
+  private matchesRegion(_domain: string): boolean {
+    return true
   }
 
   /**
@@ -1763,7 +1762,7 @@ export class WorkBuddyCredentialStore {
     if (this.region !== undefined) {
       return [workbuddyOwnAuthPath(this.region), this.legacyOwnPath]
     }
-    return [this.legacyOwnPath, workbuddyOwnAuthPath('cn'), workbuddyOwnAuthPath('global')]
+    return [this.legacyOwnPath, workbuddyOwnAuthPath('cn')]
   }
 
   /** The vault directory this store reads and writes (fixed at construction). */
@@ -2484,12 +2483,10 @@ export class WorkBuddyCredentialStore {
    * fallback to the generic message.
    */
   private async describeMissingCredential(): Promise<Error> {
-    const regionLabel = this.region === 'cn' ? '国内版' : this.region === 'global' ? '国际版' : ''
-    const regionFlag = this.region === undefined ? '' : ` --region ${this.region}`
     return new Error(
-      `workbuddy: 未找到已登录的 WorkBuddy 账号${regionLabel === '' ? '' : `（${regionLabel}）`}。`
-      + `请在 Qoder 的 WorkBuddy 设置面板「账号」中点击「+ 登录多账号（浏览器 OAuth）」，`
-      + `或运行：qoder-connect-workbuddy login${regionFlag} 完成登录后再试。`,
+      'workbuddy: 未找到已登录的 WorkBuddy 账号。'
+      + '请在 Qoder 的 WorkBuddy 设置面板「账号」中点击「+ 登录多账号（浏览器 OAuth）」，'
+      + '或运行：qoder-connect-workbuddy login 完成登录后再试。',
     )
   }
 
@@ -2869,7 +2866,6 @@ export class WorkBuddyCredentialStore {
       // "switch account / sign in again" advice, but only while the marker
       // survives. Wrapping it in a plain Error here used to strip that marker,
       // so a rejected CN token fell through to the generic signed-out branch:
-      // the card hid every account (issue #285, "国内版不显示账号") while the
       // export dialog still showed them, and the model picker read "未登录".
       // Re-throw the ORIGINAL error so its code survives the module boundary;
       // other refresh failures keep the existing expiry-plus-remedy message.

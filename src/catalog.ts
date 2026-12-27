@@ -28,8 +28,6 @@ export type WorkBuddyModelInfo = WorkBuddyUpstreamModel
  *
  * SNAPSHOT DATE: 2026-12-10. Both rosters were re-read through the plugin's own
  * `WorkBuddyUpstreamClient.fetchModels()` before this update. The previous
- * snapshots (2026-08-30 CN / 2026-09-11 global) had drifted: 7 of 11 CN ids and
- * 4 of 19 global ids were no longer in the live roster (issue #393), so the
  * offline/first-frame path advertised models that could not serve.
  *
  * NO PRICES, EVER. A captured `creditMultiplier` ages into a wrong price, and
@@ -64,7 +62,7 @@ export const FALLBACK_WORKBUDDY_MODELS: readonly WorkBuddyModelInfo[] = [
 ]
 
 /** Static fallback directory (CN gateway only). */
-export function fallbackModelsFor(_region: 'cn' | 'global' = 'cn'): readonly WorkBuddyModelInfo[] {
+export function fallbackModelsFor(): readonly WorkBuddyModelInfo[] {
   return FALLBACK_WORKBUDDY_MODELS
 }
 
@@ -218,7 +216,6 @@ export class WorkBuddyCatalog {
   /**
    * Why the current roster is a PARTIAL answer, when it is one.
    *
-   * ISSUE #288. The international region reads two product documents that
    * publish different rosters, so a refused read is answered from the other
    * one and the answer is missing rows the upstream does publish. That roster
    * used to be presented as if it were the whole truth — filtered by the
@@ -241,8 +238,8 @@ export class WorkBuddyCatalog {
    * provider must never serve the other region's roster before its first
    * live refresh lands.
    */
-  constructor(region: 'cn' | 'global' = 'cn') {
-    this.models = fallbackModelsFor(region)
+  constructor() {
+    this.models = fallbackModelsFor()
   }
 
   /**

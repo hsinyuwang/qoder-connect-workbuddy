@@ -82,7 +82,6 @@ export interface WebSearchResultLike {
 /** 调用方注入的依赖：凭据解析 + 可选 token 刷新 + 区域网关覆盖。 */
 export interface WorkBuddySearchDeps {
   /**
-   * 按模型路由取当前选中的账号凭据。`llmProvider` 是 `workbuddy` / `workbuddy-global`
    * 之一；未指定时取任一已启用区。无可用账号时抛错。
    */
   resolveCredential(llmProvider?: string): Promise<WorkBuddyCredential>
@@ -506,7 +505,7 @@ export function createWorkBuddySearchProvider(deps: WorkBuddySearchDeps): WebSea
   return {
     id: WORKBUDDY_SEARCH_PROVIDER_ID,
     title: WORKBUDDY_SEARCH_PROVIDER_TITLE,
-    description: 'Search through the WorkBuddy account signed in to this plugin (CN or international). Fast structured snippets by default; enable synthesis in the plugin config for a slower, cited answer.',
+    description: 'Search through the WorkBuddy account signed in to this plugin. Fast structured snippets by default; enable synthesis in the plugin config for a slower, cited answer.',
     available(): boolean {
       // 注册无条件可用：与宿主 dsh-tool-web 的「稳定注册」一致。未登录时由
       // search() 给出结构化错误，让用户在设置页看到原因，而不是让工具消失。

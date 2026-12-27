@@ -14,7 +14,6 @@
  *   响应字段双拼写（camelCase/snake_case）容错、以及「区域必须绑定会话」的
  *   约定均沿用该实现。
  * 改动：端点按本插件 `upstream.ts` 的区域约定路由 —— CN 为
- *   `https://www.codebuddy.cn`；国际版按凭据域分家（`workbuddy.ai` 与
  *   `codebuddy.ai` 两把钥匙各自签发，混用会被网关拒绝），插件发起登录时
  *   还没有凭据，因此由用户显式传基址，缺省 `https://www.workbuddy.ai`。
  *   登录结果不落独立账号库，而是交给宿主写入统一凭据库（`src/auth.ts` 的
@@ -28,13 +27,10 @@
  */
 
 import { randomUUID } from 'node:crypto'
-import { regionOf, type WorkBuddyRegion } from './upstream.ts'
+import type { WorkBuddyRegion } from './upstream.ts'
 
 /** The CN billing base; matches `upstream.ts`'s CN_BILLING_BASE. */
 const CN_BILLING_BASE = 'https://www.codebuddy.cn'
-/** Default international base; the desktop app's gateway. */
-const GLOBAL_BILLING_BASE = 'https://www.workbuddy.ai'
-
 /** Upstream plugin API prefix shared by both regions. */
 const API_PREFIX = '/v2/plugin'
 
@@ -88,16 +84,13 @@ const sessions = new Map<string, LoginSession>()
 /**
  * The billing base a login for `region` should start from.
  *
- * CN is single-homed. The international product signs in through either of
- * two brand domains (see `upstream.ts` `globalBase`); the caller may pin
  * one with `explicitBase` — a token issued at one domain is refused by the
  * other, so the choice must be made BEFORE the state is issued, not after.
  */
-export function oauthBillingBase(region: WorkBuddyRegion, explicitBase?: string): string {
-  if (region === 'cn') return CN_BILLING_BASE
+export function oauthBillingBase(_region: WorkBuddyRegion, explicitBase?: string): string {
   const trimmed = explicitBase?.trim()
   if (trimmed !== undefined && trimmed !== '') return normalizeBase(trimmed)
-  return GLOBAL_BILLING_BASE
+  return CN_BILLING_BASE
 }
 
 /** trim + strip one trailing slash; no scheme invented (see upstream.ts). */
@@ -374,8 +367,8 @@ async function collectAccount(
 }
 
 /** Region a finished login's credential belongs to (vault directory key). */
-export function regionOfOAuthAccount(account: Pick<WorkBuddyOAuthSuccess, 'domain'>): WorkBuddyRegion {
-  return regionOf(account.domain)
+export function regionOfOAuthAccount(_account: Pick<WorkBuddyOAuthSuccess, 'domain'>): WorkBuddyRegion {
+  return 'cn'
 }
 
 /** Parse a JSON body; undefined for non-JSON (the caller decides severity). */

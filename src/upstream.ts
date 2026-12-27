@@ -5,7 +5,6 @@
  * 参考：corrinehu/dsh-workbuddy-connect（MIT，Copyright (c) 2026 Corrine Hu）
  *   — 端点与 wire behavior 由其实现，上游协议本身参照
  *     Sliverkiss/workbuddy2api（MIT）。照搬的部分：按 domain 选择
- *     CN/global base、强制 stream:true、tool_choice 压平为字符串、
  *     CLI 形态请求头、chat 请求绝不携带 refresh token 的安全红线、
  *     中英文额度不足标记与错误分类、token 刷新的 X-Refresh-Token 头。
  * 改动：原版的 `fetchModels` 只保留 id/name/maxInputTokens/maxOutputTokens，
@@ -20,9 +19,7 @@
  *   可达 19 个，逐条渲染会淹没卡片。
  *   模型目录路径改为 `/v2/enterprises/personal/models`（原版为
  *   `/console/enterprises/personal/models`）：两版官方桌面 App 均调用
- *   `/v2` 形态，CN 网关两条路径逐字节同答，而国际版网关（workbuddy.ai）
  *   只答 `/v2`、`/console` 形态返回 HTTP 500——统一 `/v2` 即同时覆盖
- *   国内版与国际版（WorkBuddy AI）账号，区域由 `domain` 自动路由。
  *
  * @module dsh-connect-workbuddy/upstream
  */
@@ -301,7 +298,6 @@ export interface WorkBuddyCreditPackage {
    * monthly allowance of every account (measured on 8/8 CN accounts: pool and
    * cycle agree only where the cycle is untouched).
    *
-   * Independent confirmation comes from the international gateway: three global
    * accounts report `CapacityRemain=100` while the gateway REFUSES their chat
    * requests with `14018 Credits exhausted`, so the pool figure is not spendable
    * credit there either.
@@ -375,7 +371,6 @@ export interface WorkBuddyCheckinClaim {
  * lives on the SAME host as billing, so every method here reuses
  * `billingBase(credential, cnBaseOf())` and `billingHeaders(...)` — the region
  * follows `credential.domain`, never a `region` argument. That is the whole
- * point: one implementation serves CN and international accounts alike.
  *
  * ENDPOINT SHAPES (measured by the issue reporter on both regions, 2026-11-20):
  *   GET /v2/activity/growth/heatmap  → data.today.{is_active,score,date,status_text}
@@ -445,7 +440,6 @@ export interface WorkBuddyGrowthRedeemResult {
  *     mean "claimable".
  *   - `claimed` is about THIS account, and it survives the window: once the
  *     campaign lapses the endpoint keeps answering `claimed: false` with
- *     `active: false` (observed on every international account, whose campaign
  *     ended months ago).
  *
  * Hence a benefit is claimable exactly when {@link active} AND NOT
@@ -536,7 +530,6 @@ export interface WorkBuddyProbeAnswer {
 
 const CN_CHAT_BASE = 'https://copilot.tencent.com'
 const CN_BILLING_BASE = 'https://www.codebuddy.cn'
-const GLOBAL_BASE = 'https://www.workbuddy.ai'
 
 /**
  * Legacy model-catalog path, kept only as the CN region's FALLBACK.
@@ -548,7 +541,6 @@ const GLOBAL_BASE = 'https://www.workbuddy.ai'
  * `hy4-preview-f` record is gone as a record — measured 2026-10-21, both
  * channels list the paid `hy4-preview` (`x0.29`) — and the free tier is now
  * expressed as a promotion badge (`夜间免费`) in the app-channel document only.
- * So this path is strictly poorer than {@link GLOBAL_CONFIG_PATH}; it stays
  * only so that a gateway which stops serving the modern document degrades
  * instead of emptying the region.
  */
@@ -568,7 +560,7 @@ const MODELS_CATALOG_PATH = '/v2/enterprises/personal/models'
  * `copilot.tencent.com`, `wb.tencentbuddy.com` and `www.codebuddy.cn` answer
  * byte-identically under the same header.
  */
-const GLOBAL_CONFIG_PATH = '/v3/config'
+const CONFIG_PATH = '/v3/config'
 
 /**
  * The app's model-load probe (see `src/busy.ts`), read-only and free.
@@ -579,7 +571,6 @@ const GLOBAL_CONFIG_PATH = '/v3/config'
  * three CN hosts, under both the CLI and the app user agent: byte-identical),
  * so it is asked as the chat channel's own identity.
  *
- * IT DOES NOT EXIST ON THE GLOBAL GATEWAY. Measured 2026-10-22: this exact POST
  * against `www.workbuddy.ai` answers 404 `Route Not Found` (as do the four
  * neighbouring spellings tried under both POST and GET), while the same
  * credential reads that gateway's `/v3/config` normally and finds no load field
@@ -642,20 +633,16 @@ const CLIENT_UA = 'CLI/2.63.2 CodeBuddy/2.63.2'
  * CodeBuddy/2.63.2` answers identically — so what selects the document is the
  * CHANNEL the header claims, not the version in it.
  *
- * Global answers the same document under either app-shaped header (17 keys,
  * 28 models, 5 promotions + 1 tier, identical roster), so both regions read
  * `/v3/config` as {@link PRODUCT_UA}.
  */
 const PRODUCT_UA = 'WorkBuddy/5.8.3 WorkBuddy/5.8.3 CLI/2.161.0'
 
 /**
- * The GLOBAL gateway's app channel: `WorkBuddy/<version>` with no CLI segment.
  *
  * This exists because the paragraph above is only true for the CN gateway.
- * Measured on the global gateway on 2026-11-06, same token, same URL, only
  * this header differing, each shape read 3–30 times with identical results:
  *
- *   | User-Agent                                     | global `/v3/config` answer                       |
  *   | ---                                            | ---                                              |
  *   | `WorkBuddy/5.8.3`                               | 23 models, 1 agent (`cli` roster of 21),         |
  *   |                                                | `hy-image-3.5` + `kling-video-v3`,                |
@@ -666,17 +653,13 @@ const PRODUCT_UA = 'WorkBuddy/5.8.3 WorkBuddy/5.8.3 CLI/2.161.0'
  *   | `CLI/2.63.2 CodeBuddy/2.63.2`                  | 28 models, 16 agents (`cli` roster of 26),       |
  *   |                                                | `deepseek-v4.1-flash` at `x0.00`                 |
  *
- * So on the global gateway a trailing `CLI/…` segment selects a THIRD
  * document — the poorest of the three — while on the CN gateway that same
  * composite string is the richest one (62 models + 8 promos). The two
  * gateways genuinely disagree, which is why {@link PRODUCT_UA} must NOT be
- * "fixed" globally: doing so collapses CN from 61 models + a 17-row `cli`
  * roster down to 39 models with no roster at all (measured, same token).
  */
-const APP_CHANNEL_UA = 'WorkBuddy/5.8.3'
 
 /**
- * The CLI channel's product identity, used to read the SECOND global document.
  *
  * Deliberately not a reference to {@link CLIENT_UA} even though the strings are
  * equal today: that constant is a CHAT contract pinned to the versions the
@@ -684,14 +667,12 @@ const APP_CHANNEL_UA = 'WorkBuddy/5.8.3'
  * selects a catalog. A future chat-contract bump must not silently move the
  * discovery channel with it.
  *
- * Why read it at all: the plugin CHATS as the CLI agent, and the global CLI
  * document publishes eight chat models the app document does not mention —
  * `fast-model`, `balanced-model`, `primary-model`, `deepseek-v4.1-flash`,
  * `hy4-preview`, `gpt-5.5`, `gpt-5.4`, `glm-5.2`. Reading only the app
  * document hid the CLI's own `x0.00` DeepSeek row while that row answered
  * HTTP 200 over the plugin's own chat channel. See {@link mergeModelRosters}.
  */
-const CATALOG_CLI_UA = 'CLI/2.63.2 CodeBuddy/2.63.2'
 
 /**
  * The app version inside {@link PRODUCT_UA}, for headers that need it alone.
@@ -1573,7 +1554,6 @@ export function isConversationIdGateBody(body: string): boolean {
 /**
  * Whether a failure body is the FIRST-MESSAGE gate (`11128`).
  *
- * The global gateway's own rule: a chat request must OPEN with a system
  * message, and a user-first body is refused with `11128` / "first message is
  * not system prompt". The plugin's `ensureSystemHead()` satisfies it, so a
  * body carrying this wording says the request never had a system head — not
@@ -1863,12 +1843,9 @@ export function parseUpstreamErrorDetail(body: string): UpstreamErrorDetail | un
 /**
  * Region for a login domain; an empty domain means CN (matching upstream tooling).
  *
- * The international product is reachable under TWO brand domains: the WorkBuddy
  * AI desktop app signs in at `workbuddy.ai`, while the CodeBuddy CLI signs the
- * same international account in at `codebuddy.ai` (verified against a real
  * credential file, issue #4). Both are served by the same gateway stack — a
  * read-only probe shows `/v3/config` answering HTTP 200 with the same JSON
- * envelope on both hosts — so both classify as `global`. Missing the
  * `codebuddy.ai` spelling sent those tokens to the CN gateway, which rejected
  * them at the openresty layer with an HTML 401.
  */
@@ -1977,7 +1954,6 @@ function commonHeaders(
 /**
  * The conversation-identity triple the chat endpoint now requires (issue #66).
  *
- * WHY THIS EXISTS. The international gateway added a second gate on top of the
  * `system`-head rule from 3.1.0: a chat request must carry the official desktop
  * client's conversation identity, or every step is refused with business code
  * `11128` / `conversation id missing`. That error's own `displayTips` blames
@@ -1986,7 +1962,6 @@ function commonHeaders(
  * ID, not a missing or wrong user agent.
  *
  * The two gates are independent, and both must hold (measured 2026-10-16 on the
- * real international gateway, plugin body shape unchanged):
  *
  *   headers            messages          result
  *   -----------------  ----------------  --------------
@@ -2028,7 +2003,6 @@ function commonHeaders(
  *
  * APPLIED TO BOTH REGIONS on purpose. The CN gateway tolerates their absence
  * today, so this is harmless there — and a header that is only ever sent on one
- * side is exactly how the 3.1.0 defect became international-only and invisible
  * from the CN side. One code path, both regions.
  *
  * @returns the three headers (four when the usage identity is on, which adds
@@ -2388,7 +2362,6 @@ const ATTRIBUTION_CLIENT_NAME = 'WorkBuddy'
 /**
  * `Accept-Language`：按账号域切。
  *
- * 官方客户端按账号所属区发对应语言（B 的 D5：CN `zh-CN` / global `en-US`）。
  * 一个中文账号发 `en-US` 是"这台机器换了语言"，而语言是设备指纹里最廉价、
  * 也最常被用来做聚类的一维——顺手对齐没有成本。
  */
@@ -2743,11 +2716,9 @@ export function describeRequestHeaderNames(
  * Stand-in system message for a request that reached the wire carrying none.
  *
  * Not a stylistic default: both WorkBuddy gateways want the conversation to
- * OPEN with a system message, and the international one enforces it — a
  * user-first body there is refused with business code 11128
  * (`first message is not system prompt`), which the gateway surfaces as
  * "blocked by security policy". The domestic gateway tolerates the same body,
- * so the fault only ever shows up on the international route (issue: a global
  * model failing every step while the CN one is fine).
  *
  * A system message can go missing before this module ever sees the body:
@@ -2775,7 +2746,6 @@ export const WORKBUDDY_FALLBACK_SYSTEM_PROMPT = 'You are a helpful assistant.'
  * the raw `displayTips` text ("可能不是官方客户端发出的") reads as a
  * client-identity problem. The actual failing rule is a CONTENT prefix match:
  *
- *   system message begins with                             CN            global
  *   -----------------------------------------------------  ------------  ------------
  *   "You are an AI agent powered by DeepSeek Harness"      400 / 11128   200
  *   "You are Claude Code, Anthropic's official CLI…"       400 / 11128   400 / 11128
@@ -4564,7 +4534,6 @@ export function rewriteSessionTitleModel(
   // Prefilter before paying for a full parse: the template head must appear
   // verbatim in any real title body, so a body without it is not a title and
   // skips the parse entirely (multi-megabyte conversation bodies are the
-  // common case, and the option is global once enabled).
   if (!prepared.includes(SESSION_TITLE_PROMPT_HEAD)) return prepared
   let body: unknown
   try {
@@ -5605,7 +5574,6 @@ const SINGULAR_EFFORT_LADDER = ['low', 'medium', 'high', 'xhigh', 'max'] as cons
 /**
  * The singular spelling of reasoning metadata: `effort` (plus the ignored
  * `summary`) and none of the plural-form fields. Observed on CN
- * `deepseek-v4.1-flash`/`kimi-k3-1`/`glm-5.2`… and global
  * `deepseek-v4.1-flash`/`kimi-k3`/`gemini-3.5-flash`… (issue #7).
  */
 function isSingularEffortForm(raw: Record<string, unknown>): boolean {
@@ -5704,7 +5672,6 @@ export function parseUpstreamModel(value: unknown): WorkBuddyUpstreamModel | und
  * - `app`: the `/v3/config` product document read as the APP's identity. Both
  *   regions read it; the CN region reads nothing else.
  * - `cli`: the SAME document read as the CLI channel's identity. The
- *   international region reads both, because neither document is a superset of
  *   the other (see {@link mergeModelRosters}).
  * - `legacy`: the CN region's legacy catalog path, the fallback for a gateway
  *   that stops serving the modern document.
@@ -5718,7 +5685,6 @@ export type WorkBuddyCatalogSource = 'app' | 'cli' | 'legacy'
 /**
  * A model directory that came from a FALLBACK document.
  *
- * ISSUE #288. The international region reads `/v3/config` twice, as the CLI
  * channel and as the app channel, and the two documents publish DIFFERENT
  * rosters: the CLI one carries `fast-model` / `balanced-model` /
  * `primary-model` / `deepseek-v4.1-flash` / `hy4-preview` / `gpt-5.5` /
@@ -5763,13 +5729,11 @@ export interface WorkBuddyCatalogRead {
  * Select the chat-capable models from a catalog-shaped document: parse every
  * entry, then keep the `cli` agent's roster in its declared order.
  *
- * Both the CN personal-models document and the global `/v3/config` document
  * carry `models` plus an `agents` roster with the same entry shape, so one
  * selector serves them. Without a usable `cli` roster the whole parsed catalog
  * is exposed rather than nothing: the roster is an upstream detail that may
  * change, and an empty answer would silently disarm the provider.
  *
- * ROUTERS ARE NOT MODELS. The upstream lists `auto` (CN) and its global
  * equivalents alongside real models, but those entries are ROUTING decisions,
  * not models: the gateway resolves them to whichever model it thinks fits, so
  * a row for one would offer a name whose price, context window and behaviour
@@ -5838,9 +5802,7 @@ export function selectCliModels(
  * Merge two rosters by model id, keeping the PRIMARY entry for every id both
  * documents publish.
  *
- * Exists because the global `/v3/config` answers a different roster per client
  * channel and NEITHER channel is a superset of the other — measured on a real
- * global account 2026-11-06:
  *
  *   - desktop-only: `max-model`, `hy4free`, `hy4std`
  *   - CLI-only:     `fast-model`, `balanced-model`, `primary-model`,
@@ -5878,7 +5840,6 @@ export function mergeModelRosters(
      *
      * `attachPromos` hangs a promotion on the MODEL OBJECT, so for a row both
      * documents publish, "which one survived" decides "does this row have a
-     * badge". The two global documents are read through DIFFERENT client
      * channels: the app channel publishes `modelPromotions` / `modelTiers`, the
      * CLI channel publishes NEITHER (see the `fetchModels` docblock — reading
      * `/v3/config` as the CLI channel is the documented cause of an
@@ -5915,7 +5876,6 @@ export function mergeModelRosters(
  * document: measured 2026-10-21 on the same accounts the app reads, CN
  * `/v3/config` carries 8 promotions + 1 tier badge (Chinese labels such as
  * `夜间折扣` / `限时免费` / `订阅优先`, with `schedule.daily` night windows),
- * and the global gateway carries 5 promotions + 1 tier badge. The feed is
  * absent only from the CLI channel's answer, which the plugin never reads a
  * product configuration as (see {@link PRODUCT_UA}).
  */
@@ -6001,7 +5961,6 @@ export class WorkBuddyUpstreamClient {
   /**
    * CN 网关 base（issue #220）。空 = 用内置常量，即 #220 之前的行为逐字节不变。
    *
-   * 只影响 CN 区域：国际版仍然跟随凭据自己的域（`workbuddy.ai` /
    * `codebuddy.ai`），因为国际 token 跨品牌互不通用，那里没有"换一个同构主机"
    * 这回事。返回值必须已由 `resolveCnGateway` 的允许清单校验过，这个类不重新校验。
    */
@@ -6333,7 +6292,6 @@ export class WorkBuddyUpstreamClient {
    *
    * THE ANSWER IS A {@link WorkBuddyCatalogRead}, not a bare roster, because a
    * FALLBACK read is a partial answer and the caller has to be able to tell
-   * (issue #288). The international region reads two documents that publish
    * different rosters, so "the CLI read was refused and the app document
    * answered" is a downgrade the user must be told about — and a roster that
    * silently lost the CLI-only rows would otherwise look like the user's own
@@ -6367,7 +6325,7 @@ export class WorkBuddyUpstreamClient {
       return withPromos(selectCliModels(data['models'], data['agents'], keepModelIds), data)
     }
     try {
-      return { models: await readCatalog(GLOBAL_CONFIG_PATH) }
+      return { models: await readCatalog(CONFIG_PATH) }
     } catch (error: unknown) {
       // Three failures land here, and all three want the fallback: a transport
       // error, a non-zero envelope, and an EMPTY roster — `selectCliModels`
@@ -6379,7 +6337,7 @@ export class WorkBuddyUpstreamClient {
       // document published and the legacy one does not. It says so in the
       // answer, not only in the log line.
       this.onFallback?.(
-        `CN model catalog ${GLOBAL_CONFIG_PATH} failed; falling back to ${MODELS_CATALOG_PATH}: `
+        `CN model catalog ${CONFIG_PATH} failed; falling back to ${MODELS_CATALOG_PATH}: `
         + (error instanceof Error ? error.message : String(error)),
       )
       const legacy = await readCatalog(MODELS_CATALOG_PATH)
@@ -6459,8 +6417,6 @@ export class WorkBuddyUpstreamClient {
      * The media roster is read from the APP document, so it must use that
      * document's own channel per region.
      *
-     * This was a single constant, and the global read silently lost
-     * `hy-image-3.5` as a result: on the global gateway {@link PRODUCT_UA}
      * answers the 39-model third document, which carries `kling-video-v3` but
      * NOT the image model — so the image tool reported "this gateway publishes
      * no image model" for an account whose app offers one. CN keeps
@@ -6488,17 +6444,16 @@ export class WorkBuddyUpstreamClient {
       return selectMediaModels(data['models'], MEDIA_TAGS)
     }
     try {
-      return await readMedia(GLOBAL_CONFIG_PATH)
+      return await readMedia(CONFIG_PATH)
     } catch (error: unknown) {
       // The legacy CN directory is a strict subset with no media tags in practice,
       // so it usually answers an EMPTY list — which is the honest answer ("this
       // gateway publishes no image model") rather than an exception the tool
       // would report as a broken feature. A transport failure on both paths still
-      // propagates. The global gateway DOES publish one (measured 2026-10-25,
       // `hy-image-3.5`), so this fallback is a CN-only compatibility path, not a
       // statement about what media models exist where.
         this.onFallback?.(
-        `CN media catalog ${GLOBAL_CONFIG_PATH} failed; falling back to ${MODELS_CATALOG_PATH}: `
+        `CN media catalog ${CONFIG_PATH} failed; falling back to ${MODELS_CATALOG_PATH}: `
         + (error instanceof Error ? error.message : String(error)),
       )
       return await readMedia(MODELS_CATALOG_PATH)
@@ -7260,8 +7215,6 @@ export class WorkBuddyUpstreamClient {
       const account = raw as Record<string, unknown>
       // ONLY credit-unit packages are model credits (issue #427), and the
       // upstream spells that unit two ways: `credits` (CN plans) and the
-      // singular `credit` (international Bonus Pack). Treating only the
-      // plural as credits dropped every international Bonus Pack in 5.40.2
       // and left only the exhausted Free Plan row, so the card showed 0
       // (issue #441).
       //
