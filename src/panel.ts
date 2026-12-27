@@ -8,16 +8,13 @@
  *   - `set.ts`      applyPanelSet：白名单 + revision 保护的配置保存
  *   - `actions.ts`  runPanelAction：签到 / 兑换 / 点亮 / 探测 / 刷新 / 登录 / 更新
  *
- * 本文件只保留对外重新导出与 panelContextFromDisk 组合入口，调用方仍从
- * `./panel.ts` 导入，内部实现可继续演进。
+ * 本文件只保留对外重新导出，调用方仍从 `./panel.ts` 导入。
  *
  * @module qoder-connect-workbuddy/panel
  */
 
-import { loadConfig } from './config.ts'
-import { createStacks, readAllCredits } from './ops.ts'
-import { WorkBuddyNoAccountError, type StackLogger } from './stack.ts'
-import type { PanelContext } from './panel/types.ts'
+import { readAllCredits } from './ops.ts'
+import { WorkBuddyNoAccountError } from './stack.ts'
 
 export {
   PANEL_MIME,
@@ -29,11 +26,5 @@ export { configRevision, isRecord, maskApiKey, mergeProbes } from './panel/utils
 export { buildSnapshot } from './panel/snapshot.ts'
 export { applyPanelSet } from './panel/set.ts'
 export { runPanelAction } from './panel/actions.ts'
-
-/** Convenience for callers that only hold a config document. */
-export async function panelContextFromDisk(logger?: StackLogger): Promise<PanelContext> {
-  const config = await loadConfig({ ensureApiKey: true })
-  return { config, stacks: createStacks(config, logger ?? { warn: () => undefined, error: () => undefined }), ...logger === undefined ? {} : { logger } }
-}
 
 export { WorkBuddyNoAccountError, readAllCredits }

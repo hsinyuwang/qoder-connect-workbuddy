@@ -1,5 +1,13 @@
 # 更新日志
 
+## 0.4.1
+
+- 死代码清理（CN 单区域）：
+  - 删除无入口的 `src/catalog-sync.ts`、`src/default-effort.ts` 及对应 `lib/` 产物；
+  - 删除 `catalog.ts` 中未使用的国际版静态模型列表（`FALLBACK_WORKBUDDY_MODELS_GLOBAL`），`fallbackModelsFor()` 固定返回 CN 目录；
+  - 删除面板门面中未使用的 `panelContextFromDisk` 及其依赖导入；
+  - 构建产物精简为 55 个文件；测试 59 个全部通过。
+
 ## 0.4.0
 
 ### 破坏性变更
