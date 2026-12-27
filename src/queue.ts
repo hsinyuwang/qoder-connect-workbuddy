@@ -116,7 +116,6 @@ function reportFrom(code: number, data: unknown): WorkBuddyQueueReport | undefin
  *
  *   1. the chat endpoint's own error envelope — `{"code":6020,"data":{…}}`;
  *   2. the app's agent-protocol envelope, where the condition rides as a JSON
- *      STRING inside `_meta['codebuddy.ai/errorMessage']`
  *      (`{"code":6020,"data":{…},"message":"…"}` — see the app's
  *      `extractQueueInfoFromPromptResult`);
  *   3. a nested `data.code`, for a gateway that wraps one envelope in another.

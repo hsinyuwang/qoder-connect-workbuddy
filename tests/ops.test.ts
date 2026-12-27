@@ -20,7 +20,6 @@ function stacksFor(options?: { chatHandler?: ConstructorParameters<typeof FakeCl
   })
   const stacks = createStacks(config, { warn: () => undefined, error: () => undefined }, {
     cn: { store: store as never, client: client as never, catalog: catalogOf('cn'), failoverGapMs: 5 },
-    global: { store: new FakeStore([]) as never, client: new FakeClient() as never, catalog: catalogOf('global'), failoverGapMs: 5 },
   })
   return { config, stacks, client, store }
 }
@@ -65,7 +64,6 @@ test('stripRegionPrefix and normalizeRegion', () => {
   assert.deepEqual(stripRegionPrefix('glm-5.3'), { upstreamId: 'glm-5.3' })
   assert.equal(normalizeRegion('CN'), 'cn')
   assert.equal(normalizeRegion('auto'), undefined)
-  assert.throws(() => normalizeRegion('global'), OpError)
   assert.throws(() => normalizeRegion('mars'), OpError)
 })
 
@@ -125,7 +123,6 @@ test('ask validates input and missing accounts', async () => {
   const emptyStore = new FakeStore([])
   const emptyStacks = createStacks(config, logger, {
     cn: { store: emptyStore as never, client: new FakeClient() as never, catalog: catalogOf('cn') },
-    global: { store: emptyStore as never, client: new FakeClient() as never, catalog: catalogOf('global') },
   })
   await assert.rejects(() => ask(config, emptyStacks, logger, { prompt: 'hi' }), (error: unknown) => error instanceof OpError && (error.code === 'not_signed_in' || error.code === 'no_account'))
 })

@@ -9,7 +9,7 @@ test('normalizeConfig fills defaults and rejects bad fields instead of throwing'
   const config = normalizeConfig({
     gateway: { port: 'not-a-port', apiKey: 42, autoStart: 'yes' },
     defaultRegion: 'mars',
-    regions: { cn: { enabled: false, accountId: 7 }, global: null },
+    regions: { cn: { enabled: false, accountId: 7 } },
     pool: { enabled: 'x', creditFloor: -5, order: [1, 'a', ''] },
     request: { channelPerturbation: 'sometimes', wireProfile: 'weird' },
     catalog: { ttlMs: 1 },
@@ -20,7 +20,6 @@ test('normalizeConfig fills defaults and rejects bad fields instead of throwing'
   assert.equal(config.regions.cn.enabled, false)
   assert.equal(config.regions.cn.accountId, undefined)
   assert.equal(config.version, 3)
-  assert.equal('global' in config.regions, false)
   assert.equal(config.regions.cn.pool.enabled, true)
   assert.equal(config.regions.cn.pool.creditFloor, 0)
   assert.equal('pool' in config, false)
@@ -74,10 +73,9 @@ test('loadConfig without ensureApiKey never writes or invents a key', async () =
   }
 })
 
-test('config v3: single region, legacy top-level and global fields are ignored', () => {
+test('config v3: single region; legacy top-level fields are ignored', () => {
   const legacy = normalizeConfig({
     version: 1,
-    // v1 kept one global pool/accounts block; v2 ignores it and uses region defaults.
     pool: { enabled: false, creditFloor: 7, mode: 'manual', order: ['a'], selected: ['a'] },
     accounts: { autoCheckin: true, autoRedeemGrowth: true, autoActivateToday: false, earlyRefresh: false },
   })
@@ -87,13 +85,10 @@ test('config v3: single region, legacy top-level and global fields are ignored',
   assert.equal(legacy.regions.cn.autoCheckin, false)
   assert.equal('pool' in legacy, false)
   assert.equal('accounts' in legacy, false)
-  assert.equal('global' in legacy.regions, false)
 
-  // Single region values are parsed; global region is ignored.
   const split = normalizeConfig({
     regions: {
       cn: { pool: { enabled: false, creditFloor: 7, mode: 'manual', order: ['a'], selected: ['a'] }, autoCheckin: true, growthRedeem: true },
-      global: { pool: { enabled: true, creditFloor: 3 }, growthRedeem: false },
     },
   })
   assert.equal(split.regions.cn.pool.enabled, false)
@@ -105,7 +100,6 @@ test('config v3: single region, legacy top-level and global fields are ignored',
   assert.equal(split.regions.cn.growthRedeem, true)
   assert.equal(split.regions.cn.growthActivity, false)
   assert.equal(split.regions.cn.refreshCredentials, true)
-  assert.equal('global' in split.regions, false)
   assert.equal('defaultRegion' in split, false)
   const fresh = normalizeConfig({})
   assert.equal(fresh.version, 3)

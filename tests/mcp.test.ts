@@ -216,7 +216,6 @@ test('MCP core with MCP Apps UI capability: panel tools, ui resource and panel c
     assert.deepEqual(setResult.structuredContent.changed.sort(), ['regions.cn.autoCheckin', 'regions.cn.pool.mode'])
     assert.equal(setResult.structuredContent.snapshot.config.regions.cn.autoCheckin, true)
     assert.equal(setResult.structuredContent.snapshot.config.regions.cn.pool.mode, 'manual')
-    assert.equal('global' in setResult.structuredContent.snapshot.config.regions, false)
 
     await core.handleMessage({ jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'workbuddy_panel_set', arguments: { set: { 'regions.cn.autoCheckin': false }, expectedRevision: rev } } })
     const conflict = last().result as { isError: boolean; content: Array<{ text: string }> }

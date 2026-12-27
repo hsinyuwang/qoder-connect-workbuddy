@@ -32,11 +32,8 @@
  *
  * 两个区的视频目录（2026-10-25 实测，`src/upstream.ts` 的 `fetchMediaModels`
  * 注释）：
- *   - 国内区（61 条模型）：`kling-video-v3` 与 `minimax-video-h3` 各带
  *     `text-to-video` + `image-to-video`。
- *   - 国际区（29 条）：`kling-video-v3` 带两种 video tag。
  * 两边目录完全不重叠，所以"以哪个区为准"由工具的 `videoToolRegionOf` 决定
- * （默认国内区优先，与 image 工具一致）。
  *
  * @module dsh-connect-workbuddy/video-gen
  */
@@ -81,7 +78,6 @@ export interface WorkBuddyVideoModelConfig {
   readonly maxSeconds?: number
   /**
    * 以下是参考素材 / 首尾帧的能力声明（WorkBuddy 桌面端内置 CLI 的 `VideoService`
-   * 按这几项做本地校验，字段名与上游目录一致）。例如国内区 `minimax-video-h3`
    * 目录里写的是最多 9 张参考图、3 段参考视频、3 段参考音频、合计 12 个，
    * 允许混合，参考素材与首尾帧互斥。缺席就是上游没给，不补默认值。
    */
@@ -342,8 +338,7 @@ export function pickVideoModel(
   if (first === undefined) {
     throw new WorkBuddyVideoError(
       `workbuddy video: 该区账号的产品配置里没有任何带 ${tag} 标签的模型（${tagLabel(tag)}）。`
-      + '国内区文生视频/图生视频是 kling-video-v3、minimax-video-h3；'
-      + '国际区 kling-video-v3 同时带这两个标签；一个都没有说明该区目录暂时没有这类模型。',
+      + '文生视频/图生视频是 kling-video-v3、minimax-video-h3；一个都没有说明当前目录暂时没有这类模型。',
       'NO_VIDEO_MODEL',
     )
   }

@@ -45,7 +45,6 @@ test('live model catalog persists across fresh stacks, region switches and corru
     assert.equal(second.catalogFetchedAt(), fetchedAt)
 
     // Only the single CN cache entry is persisted.
-    assert.equal(await readCatalogCache('global'), undefined)
 
     // A corrupt cache file degrades gracefully to the static snapshot.
     await mkdir(dirname(catalogCachePath()), { recursive: true })

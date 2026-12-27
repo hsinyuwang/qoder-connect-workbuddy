@@ -37,7 +37,6 @@ async function panelFixture(options?: { accounts?: string[]; credits?: number })
   const client = new FakeClient({ ...options?.credits === undefined ? {} : { credits: options.credits }, credits: options?.credits ?? 1234.5 })
   const stacks = createStacks(config, logger, {
     cn: { store: store as never, client: client as never, catalog: catalogOf('cn'), failoverGapMs: 5 },
-    global: { store: new FakeStore([]) as never, client: new FakeClient() as never, catalog: catalogOf('global'), failoverGapMs: 5 },
   })
   const ctx: PanelContext = { config, stacks, logger }
   return { home, config, stacks, store, client, ctx }
@@ -113,9 +112,7 @@ test('applyPanelSet validates, persists, hot-applies and guards revisions', asyn
     assert.equal(fx.config.regions.cn.growthRedeem, true)
     assert.equal(fx.config.regions.cn.growthActivity, true)
     assert.equal(fx.config.regions.cn.refreshCredentials, false)
-    // Single-region build: there is no global region anymore.
-    assert.equal('global' in fx.config.regions, false)
-    const snapAfterGlobal = result.snapshot
+    const snapshotAfterSet = result.snapshot
     assert.deepEqual(fx.stacks.cn.models().map(model => model.id), ['fast-model'])
     assert.equal(fx.stacks.cn.imageInputAllowed('fast-model'), true)
     assert.equal(fx.stacks.cn.imageInputAllowed('deepseek-v4.1-flash'), false)
@@ -136,7 +133,7 @@ test('applyPanelSet validates, persists, hot-applies and guards revisions', asyn
     assert.equal(onDisk.gateway.apiKey, fx.config.gateway.apiKey)
 
     // New snapshot carries a new revision; stale revision is rejected.
-    const snap1 = snapAfterGlobal
+    const snap1 = snapshotAfterSet
     assert.notEqual(snap1['revision'], revision)
     await assert.rejects(
       () => applyPanelSet(fx.ctx, { 'regions.cn.autoCheckin': false }, revision),
@@ -163,7 +160,6 @@ test('applyPanelSet validates, persists, hot-applies and guards revisions', asyn
     await assert.rejects(() => applyPanelSet(fx.ctx, { 'regions.cn.pool.creditFloor': -1 }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
     await assert.rejects(() => applyPanelSet(fx.ctx, { 'regions.cn.pool.mode': 'random' }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
     await assert.rejects(() => applyPanelSet(fx.ctx, { 'regions.cn.autoCheckin': 'yes' }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
-    await assert.rejects(() => applyPanelSet(fx.ctx, { 'regions.global.autoCheckin': true }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
     await assert.rejects(() => applyPanelSet(fx.ctx, { 'pool.enabled': false }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
     await assert.rejects(() => applyPanelSet(fx.ctx, { 'request.channelPerturbation': 'maybe' }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
     await assert.rejects(() => applyPanelSet(fx.ctx, { 'regions.mars.enabled': true }, current), (error: unknown) => error instanceof OpError && error.code === 'invalid_args')
@@ -247,7 +243,6 @@ test('probing one account keeps other accounts tested after a fresh MCP-style st
   const freshCtx = (): PanelContext => {
     const stacks = createStacks(fx.config, logger, {
       cn: { store: fx.store as never, client: fx.client as never, catalog: catalogOf('cn'), failoverGapMs: 5 },
-      global: { store: new FakeStore([]) as never, client: new FakeClient() as never, catalog: catalogOf('global'), failoverGapMs: 5 },
     })
     return { config: fx.config, stacks, logger }
   }
@@ -362,9 +357,6 @@ test('panel tabs do not duplicate the same settings (each control has one home)'
   for (const key of ['gateway.autoStart', 'request.keepPromptLast', 'request.channelPerturbation', 'request.wireProfile', 'request.usageIdentity', 'request.sessionTitleModel']) {
     assert.ok(capabilities.includes(key), `能力 tab should own ${key}`)
   }
-  // Single-region UI: no region switcher and no 国内版/国际版 wording.
-  assert.equal(html.includes('国际版'), false)
-  assert.equal(html.includes('国内版'), false)
   assert.equal(html.includes('region-tabs'), false)
   // Pool membership / manual order are read & written per region as well.
   assert.ok(functionBody(html, 'selectedAccountIds').includes('regionCfg.pool'))
@@ -422,7 +414,7 @@ test('probe results persist across fresh snapshots / region switches; clear-cool
     const probe = await runPanelAction(fx.ctx, 'probe', { region: 'cn', accountIds: ['acc1'] })
     assert.equal(probe.ok, true)
     // Next tool call builds brand-new stacks (as the MCP server does); the probe
-    // result must still be present for 国内版 and must not leak into 国际版.
+  // result must still be present in the snapshot.
     const freshStacks = createStacks(fx.config, logger, {
       cn: { store: new FakeStore([{ choice: fakeChoice('acc1', { selected: true }), credential: fakeCredential('acc1') }]) as never, client: new FakeClient() as never, catalog: catalogOf('cn') },
     })
@@ -432,7 +424,6 @@ test('probe results persist across fresh snapshots / region switches; clear-cool
     const cnProbe = cnAccount['probe'] as Record<string, unknown>
     assert.equal(cnProbe['outcome'], 'ok')
     assert.equal(cnProbe['status'], 'not-checked-in')
-    assert.equal('global' in regions, false)
 
     // 清除冷却 also clears the persisted panel probe records.
     const cleared = await runPanelAction(fx.ctx, 'clear-cooldowns', { region: 'cn' })

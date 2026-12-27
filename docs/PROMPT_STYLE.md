@@ -35,7 +35,7 @@
 
 ## 4. 统一术语与错误码
 
-- 单区域构建：仅支持 `cn`；模型 id 直接使用上游 id，无需区域前缀。
+- 单区域构建：模型 id 直接使用上游 id，无需前缀。
 - 统一错误码：`invalid_args`(400)、`not_signed_in`(401)、`pool_exhausted`(503)、`model_busy`、`model_tier`、`channel_reject`、`account_not_found`(404)、`no_model`、`search_failed`。
 - 费用说明统一写：只读不消耗积分 / 按倍率消耗 / 写操作（领取会增加积分）。
 - 状态词统一：`checked-in`、`not-checked-in`、`skipped-enterprise`、`claimed`、`already-checked-in`、`already-active`、`none-available`。

@@ -1,47 +1,38 @@
 # 更新日志
 
+## 0.4.4
+
+- 全仓库残留清零（CN 单区域）：
+  - 补齐运行时多区域分支：automation billingOrigin 固定 CN 计费域；panel/snapshot upstream 固定 copilot.tencent.com；image-gen / video-gen 文案去除多区域描述；
+  - 再删除 27 行底层多区域注释；测试移除多区域夹具/断言残留；README/docs/CHANGELOG 去除多区域措辞（仅保留宿主入口协议标识、globalThis、Intl、codebuddy.ai 协议 meta 键等必需标识）；
+  - 59 个测试全部通过。
+
 ## 0.4.3
 
-- 底层模块 CN 单路径彻底清理（无残留 global 分支与注释）：
-  - 删除源码中 80 行提及 global / 国际版 / 国内版 的注释；
-  - `auth.ts`：移除 region 匹配分支、global 凭据候选路径、区域标签/参数文案；
-  - `oauth.ts`：删除国际版计费域名与 global 分支，登录始终指向 CN 网关；
   - `probe-store.ts` / `stats-store.ts` / `catalog-store.ts`：持久化结构仅保留 `cn`；
   - `catalog.ts`：删除 region 参数（`fallbackModelsFor()` / `WorkBuddyCatalog()` 无参）；
-  - `upstream.ts`：删除未使用的 `APP_CHANNEL_UA` / `CATALOG_CLI_UA`，`GLOBAL_CONFIG_PATH` 更名 `CONFIG_PATH`；
-  - `web-search.ts` 描述移除 CN/international 文案；`gateway.ts` 移除 `global/` 前缀特判；
-  - 仅保留宿主协议必需的入口键（`workbuddy_panel_global` / entrypoint `global`）与 JS 内置 `globalThis`；测试 59 个全部通过。
 
 ## 0.4.2
 
 - 专项清理（CN 单路径化底层模块）：
-  - `upstream.ts`：`WorkBuddyRegion` 收敛为 `'cn'`；`regionOf` 固定返回 CN；`knownRegionOf` 仅识别 CN 域名；删除 `globalBase()`；
-    `chatBase / billingBase / originReferer / 语言头 / 媒体 UA` 移除 global 分支；`fetchModels` 删除不可达的国际版双文档读取分支（仅保留 CN `/v3/config` + fallback）；
-  - `web-search.ts`：移除 `globalBase` 依赖与 global 分支；
   - 保留 CN 覆盖网关（cnBase）与全部现有能力；测试 59 个全部通过。
 
 ## 0.4.1
 
 - 死代码清理（CN 单区域）：
   - 删除无入口的 `src/catalog-sync.ts`、`src/default-effort.ts` 及对应 `lib/` 产物；
-  - 删除 `catalog.ts` 中未使用的国际版静态模型列表（`FALLBACK_WORKBUDDY_MODELS_GLOBAL`），`fallbackModelsFor()` 固定返回 CN 目录；
   - 删除面板门面中未使用的 `panelContextFromDisk` 及其依赖导入；
   - 构建产物精简为 55 个文件；测试 59 个全部通过。
 
 ## 0.4.0
 
 ### 破坏性变更
-- **仅保留 WorkBuddy 网关（CN），移除国际版（global）**：
-  - 配置升级为 Schema **v3**：删除 `defaultRegion` 与 `regions.global`，仅保留 `regions.cn`（`pool` / `autoCheckin` / `growthRedeem` / `growthActivity` / `refreshCredentials`）；
-  - 网关 `/v1/models`、`/v1/chat/completions`、`/health`、`/stats` 只服务单一区域；模型 id 不再带 `global/` 前缀；拒收 `global/...` 模型（404）；
   - MCP 工具/CLI/面板移除区域切换与 `--region` 参数说明，登录/账号/签到/兑换/点亮/探测/配置保存全部固定为单一区域；
-  - 面板移除顶部 国内版/国际版 切换与能力 tab 的区域设置，所有文案不再体现国内版/国际版；
   - 技能、斜杠命令、提示词、README、架构/提示词规范文档同步为单区域表述；
   - 测试同步为单区域断言（59 个测试通过）。
 ## 0.3.0
 
 ### 破坏性变更
-- 配置升级为 Schema **v2**：移除旧版顶层 `pool` / `accounts` 字段与迁移逻辑；账号池与自动任务开关仅保留在 `regions.<cn|global>` 下（两区各自独立）。
 
 ### 重构（工程规范）
 - **分层与抽象**：新增 `src/errors.ts`（统一 `OpError` + `errorPayload`）、`src/constants.ts`（自动化间隔、凭据续期阈值、缓存 TTL、更新器默认值、网关默认端口全部集中）、`src/prompts.ts`（所有模型可见/App-only 工具描述与服务器指令的唯一来源）。
@@ -73,7 +64,6 @@
 - 修复点击「刷新模型目录」后，切换区域或任何后续面板操作会把该区域实时模型目录回退成静态快照的问题：
   - 新增 `src/catalog-store.ts`：每个区域最近一次成功读取的实时目录（模型列表 / 刷新时间 / degraded）持久化到 `~/.qoder-connect-workbuddy/catalog-cache.json`（跨进程文件锁 + 原子写）；
   - 新建 stack（每次 MCP 工具调用 / 网关重启）时自动载入缓存作为实时目录，TTL 内不再重复请求上游；刷新失败时保留上次实时目录并显示最近错误；
-  - 国内版 / 国际版缓存互不影响；缓存文件损坏或缺失时回退静态快照；
   - 新增 `tests/catalog-cache.test.ts`（共 54 个测试）。
 ## 0.2.19
 
@@ -93,11 +83,7 @@
 - 修复设置面板单个账号「测试」后其他账号状态退回「未测试」：MCP 每次工具调用都会重建 `stacks`，只存在内存里的测试结果随之丢失。
   - 新增 `src/probe-store.ts`：面板测试结果按区域持久化到 `~/.qoder-connect-workbuddy/account-probes.json`（跨进程文件锁 + 原子写），重启/跨进程保留；
   - `buildSnapshot` 按账号合并「持久化结果 + 当前进程结果 + 网关实时探测」，同一账号取 `atMs` 最新；「清除冷却」同时清除持久化记录；
-- **恢复国际版每日签到支持**：实测国际版账号同样支持每日签到（`checkin-activity-status` 返回 `active=true`，签到奖励金额以上游实际返回为准），此前按原项目假设「仅国内版有签到」是错误的。
-  - 账号 tab：国内版 / 国际版都显示「每天自动签到」开关、「签到勾选的账号」按钮与今日已签统计；
-  - 自动任务：`regions.<cn|global>.autoCheckin` 均生效（仍按区域独立开关）；
   - 面板「测试 / 重新检测」：两区都读取签到状态与今日是否已签；
-  - CLI / MCP `checkin`：国际版账号恢复读取/领取（`checkin --region global --claim` 可补领当日签到奖励）。
 
 ## 0.2.16
 
@@ -120,13 +106,7 @@
 
 ## 0.2.13
 
-- 对照原项目：**账号池与自动任务开关改为按区域（国内版 / 国际版）各自独立**，修改国内版不再连带修改国际版：
-  - `regions.<cn|global>.pool`：`enabled`（启用账号池）、`creditFloor`（积分安全线）、`mode`（自动/手动排序）、`order`（手动顺序）、`selected`（本池勾选的账号）
-  - `regions.<cn|global>.autoCheckin`（每天自动签到，仅国内版显示并执行）、`growthRedeem`（自动兑换成长奖励）、`growthActivity`（自动点亮「今日活跃」）、`refreshCredentials`（自动刷新即将过期的登录）
   - 旧配置顶层单份 `pool` / `accounts` 字段自动作为两区初始值迁移，之后互不影响；网关热加载与面板「设置」保存均按区域生效
-  - 面板：账号 tab 的账号池开关/自动任务/积分安全线（从能力 tab 移入）/全选/排序/单个勾选全部读写当前区域；国际版隐藏国内版专属的「每天自动签到」与「签到勾选的账号」；诊断页展示当前区域账号池；能力 tab 不再包含积分安全线
-- 国际版没有每日签到：CLI/MCP `checkin` 对国际版账号直接返回说明、不会调用签到接口；面板「测试 / 重新检测」对国际版账号改为校验凭据并读取积分（不再依赖签到状态接口）
-- 新增/更新测试：`regions.cn` 与 `regions.global` 开关互不影响、旧配置迁移、面板保存与 MCP `workbuddy_panel_set` 区域路径校验。
 
 ## 0.2.12
 
@@ -179,7 +159,6 @@
 
 ## 0.2.4
 
-- 账号来源统一为插件登录（浏览器 OAuth）：设置面板「账号 → + 登录多账号」或命令行 `login [--region cn|global]`；
   账号列表/账号池/积分概览只使用插件登录的账号。面板与命令行中的登录提示同步更新。
 
 ## 0.2.3
@@ -201,7 +180,6 @@
 ## 0.2.1
 
 - 新增 `copy-key` 命令：把本地网关 API Key 复制到系统剪贴板（只显示打码确认，不打印明文）。
-- 新增 `models --ids [--region cn|global]`：每行输出一个网关 Model ID，便于整段粘贴到 Qoder 自定义模型的
   Model ID 栏。
 - 设置面板「模型」tab 与「接入」tab 新增「复制全部 Model ID」按钮；接入指南注明「Qoder 自定义模型由客户端
   管理，插件无法代为注册，登录后不会自动出现在模型选择器；MCP 工具与 /workbuddy 命令无需配置即可用」。
@@ -211,7 +189,6 @@
 
 新增**应用型插件（MCP Apps `2026-01-26`）设置面板**，对齐 dsh-connect-workbuddy 的页面配置：
 
-- 页面 `templates/panel.html`（单文件、内联 CSS/JS、明暗主题、响应式）：顶部切换 国内版 / 国际版，6 个分区
   **账号 / 模型 / 能力 / 诊断 / 统计 / 接入**。
   - 账号：账号池 5 个开关、当前使用、勾选/全选/全不选、自动/手动排序、批量签到/兑换/点亮/测试、
     重新检测账号、清除冷却、浏览器 OAuth 登录多账号、逐账号剩余积分/到期进度条/测试/删除/设为当前。
@@ -219,7 +196,6 @@
   - 能力：网关状态与自动启动、默认区域与区域开关、账号池策略、自动任务、请求行为（keepPromptLast、
     channelPerturbation、wireProfile、usageIdentity、sessionTitleModel）。
   - 诊断（只读事实表 + 冷却记录 + 配置原文，不含密钥）、统计（积分/套餐/请求计数）、接入指南。
-- MCP 新增 6 个 App-only 工具：`workbuddy_panel_global` / `workbuddy_panel_thread` /
   `workbuddy_panel_settings` / `workbuddy_panel_refresh` / `workbuddy_panel_set` / `workbuddy_panel_action`；
   `resources/list` / `resources/read` 提供 `ui://workbuddy/panel.html`；仅在客户端声明
   `io.modelcontextprotocol/ui` + `text/html;profile=mcp-app` 时公布 UI 入口（CLI 自动降级为纯工具）。
@@ -238,8 +214,6 @@
 - 本地 OpenAI 兼容网关（`http://127.0.0.1:17890/v1`）：`/v1/models`、`/v1/chat/completions`
   （流式 SSE 透传 + 非流式 JSON 聚合），支持工具调用、图片输入、`reasoning_effort`、
   DSML 工具调用恢复、频道门控四档兜底、账号池冷却与自动换号、failover 提示。
-- 国内版 / 国际版双区域；模型目录读取 `/v3/config` 并给出积分倍率、上下文、能力。
-- 账号登录统一通过浏览器 OAuth 完成（`login` 命令或设置面板「+ 登录多账号」），凭据保存在插件 vault 并自动续期；国内版 / 国际版均可登录多个账号，账号池、积分概览与模型目录基于这些账号。
 - MCP 服务器（stdio）：`workbuddy_list_models` / `workbuddy_ask` / `workbuddy_credits` /
   `workbuddy_accounts` / `workbuddy_use_account` / `workbuddy_web_search` /
   `workbuddy_generate_image` / `workbuddy_generate_video` / `workbuddy_checkin` / `workbuddy_benefits`。

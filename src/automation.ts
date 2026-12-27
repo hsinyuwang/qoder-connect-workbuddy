@@ -54,13 +54,8 @@ export function localDay(nowMs: number = Date.now()): string {
 }
 
 /** Billing/console origin an account's care endpoints live on. */
-export function billingOrigin(credential: Pick<WorkBuddyCredential, 'domain'>): string {
-  const domain = credential.domain.toLowerCase()
-  if (domain.includes('codebuddy.cn') || domain.includes('workbuddy.cn') || domain.includes('tencent')) {
-    return 'https://www.codebuddy.cn'
-  }
-  if (domain.includes('codebuddy.ai')) return 'https://www.codebuddy.ai'
-  return 'https://www.workbuddy.ai'
+export function billingOrigin(_credential: Pick<WorkBuddyCredential, 'domain'>): string {
+  return 'https://www.codebuddy.cn'
 }
 
 /** Accounts the user's selection allows: exact ids or unique prefixes. */

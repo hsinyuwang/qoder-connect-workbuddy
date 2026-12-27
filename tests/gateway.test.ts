@@ -67,18 +67,17 @@ async function gatewayWith(options?: {
   }
 }
 
-test('resolveModelTarget resolves CN bare / cn-prefixed ids and rejects global', () => {
+test('resolveModelTarget resolves bare and cn-prefixed ids', () => {
   const config = { ...defaultConfig(), gateway: { ...defaultConfig().gateway, apiKey: 'k' } }
   const cnModels = new Set(['fast-model', 'glm-5.3'])
   const ctx = {
     config,
     regionHasAccounts: { cn: true },
-    modelIdsInRegion: (region: 'cn' | 'global', id: string) => region === 'cn' && cnModels.has(id),
+    modelIdsInRegion: (region: 'cn', id: string) => region === 'cn' && cnModels.has(id),
   } as never
   assert.deepEqual(resolveModelTarget('cn/glm-5.3', ctx), { region: 'cn', upstreamModelId: 'glm-5.3', canonicalId: 'glm-5.3' })
   assert.deepEqual(resolveModelTarget('glm-5.3', ctx), { region: 'cn', upstreamModelId: 'glm-5.3', canonicalId: 'glm-5.3' })
   assert.equal(resolveModelTarget('gpt-5.6-sol', ctx), undefined)
-  assert.equal(resolveModelTarget('global/gpt-5.6-sol', ctx), undefined)
   assert.equal(resolveModelTarget('no-such-model', ctx), undefined)
   const empty = { ...ctx, regionHasAccounts: { cn: false } } as never
   assert.equal(resolveModelTarget('glm-5.3', empty), undefined)
@@ -125,7 +124,7 @@ test('gateway: /health is open, /v1/models needs the key and lists the region ro
   }
 })
 
-test('gateway: unknown or global-prefixed model -> 404', async () => {
+test('gateway: unknown model -> 404', async () => {
   const gw = await gatewayWith({ accounts: [] })
   try {
     const unknown = await fetch(`${gw.baseUrl}/chat/completions`, {
@@ -136,13 +135,13 @@ test('gateway: unknown or global-prefixed model -> 404', async () => {
     assert.equal(unknown.status, 404)
     assert.equal((await unknown.json() as { error: { code: string } }).error.code, 'model_not_found')
 
-    const global = await fetch(`${gw.baseUrl}/chat/completions`, {
+    const unknownModel = await fetch(`${gw.baseUrl}/chat/completions`, {
       method: 'POST',
       headers: AUTH,
-      body: JSON.stringify({ model: 'global/gpt-5.6-sol', messages: [{ role: 'user', content: 'hi' }] }),
+      body: JSON.stringify({ model: 'no-such-model', messages: [{ role: 'user', content: 'hi' }] }),
     })
-    assert.equal(global.status, 404)
-    assert.equal((await global.json() as { error: { code: string } }).error.code, 'model_not_found')
+    assert.equal(unknownModel.status, 404)
+    assert.equal((await unknownModel.json() as { error: { code: string } }).error.code, 'model_not_found')
 
     const badJson = await fetch(`${gw.baseUrl}/chat/completions`, { method: 'POST', headers: AUTH, body: '{not json' })
     assert.equal(badJson.status, 400)

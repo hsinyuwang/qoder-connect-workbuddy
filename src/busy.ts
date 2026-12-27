@@ -21,7 +21,6 @@
  * `/v3/config`, this endpoint is not channel-sensitive, so the plugin asks it as
  * the CLI agent it already is on the chat path — no product identity needed.
  *
- * README says "CN only"). `www.workbuddy.ai` answers that same POST with
  * `404 {"error_msg":"404 Route Not Found"}`, and so do `/v3/chat/busy`,
  * `/v2/models/busy`, `/v2/chat/model/busy` and `/v1/chat/busy` under both POST
  * and GET — twelve path/method pairs, twelve 404s. The credential is fine: the

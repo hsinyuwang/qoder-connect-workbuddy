@@ -6,7 +6,6 @@
  * 除 `node:` 外不得出现任何裸说明符），所以任何被它引用的模块都必须保持零外部依赖。
  *
  * 上游契约照抄官方 CLI `codebuddy-lite-wb.mjs` 的 ImageService（实测 2026-10-21，
- * 国内区 `copilot.tencent.com` 与 `www.workbuddy.cn` 两个入口逐字段同答）：
  *
  *   POST {endpoint}/v2/images/generations
  *   body = { model, prompt, size, ...按 model 前缀分支的字段 }
@@ -19,10 +18,8 @@
  *   - 其它        ：`response_format: 'b64_json'` + 可选 `n` / `quality` / `style` / `background`
  *
  * 两个区的目录各有一条媒体模型，互不重叠（2026-10-25 实测）：
- *   - 国内区（61 条模型）：`text-to-image` 只有 `hunyuan-image-alpha`，
  *     `image-to-image` 只有 `hunyuan-image-alpha-edit`。走 hunyuan 分支，
  *     响应是 COS 签名 URL（24h 有效），单张约 5.71 credits。
- *   - 国际区（29 条模型）：`hy-image-3.5` 同时带 `text-to-image` 与
  *     `image-to-image`。走「其它」分支（带 `response_format: 'b64_json'`），
  *     实测单张约 0.03 credits，返回的同样是 ap-singapore 的 COS 签名 URL。
  *
@@ -44,7 +41,6 @@ export const DEFAULT_IMAGE_SIZE = '1024x1024'
  * 一个文生图模型**自己**登记的尺寸能力。
  *
  * 为什么要按模型分开：两个可用模型的尺寸范围**不是同一个**，而且差得不少。
- * 2026-11-12 逐档实测（国内区，接受/拒绝都记下来）：
  *
  *   | 模型 | 边长 | 总像素上限 | 实测边界 |
  *   | --- | --- | --- | --- |
@@ -155,7 +151,6 @@ export function imageModelChoices(
 }
 /** 生图路由。 */
 export const IMAGE_GENERATIONS_PATH = '/v2/images/generations'
-/** 改图路由：官方 CLI 的 `ImageService.editImage` 打的就是这条（2026-10-25 国际区实测 200）。 */
 export const IMAGE_EDITS_PATH = '/v2/images/edits'
 /** 产品配置里「文生视频」模型的标签。 */
 export const VIDEO_TAG_TEXT_TO_VIDEO = 'text-to-video'
@@ -391,8 +386,7 @@ export function pickMediaModel(
   if (first === undefined) {
     throw new WorkBuddyImageError(
       `workbuddy image: 该区账号的产品配置里没有任何带 ${tag} 标签的模型（${tagLabel(tag)}）。`
-      + '国内区文生图应是 hunyuan-image-alpha、改图是 hunyuan-image-alpha-edit；'
-      + '国际区 hy-image-3.5 同时带这两个标签；一个都没有说明该区目录暂时没有这类模型。',
+      + '文生图应是 hunyuan-image-alpha、改图是 hunyuan-image-alpha-edit；一个都没有说明当前目录暂时没有这类模型。',
       'NO_IMAGE_MODEL',
     )
   }

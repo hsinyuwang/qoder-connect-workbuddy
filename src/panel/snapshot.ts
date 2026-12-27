@@ -146,7 +146,7 @@ export async function buildSnapshot(ctx: PanelContext): Promise<Record<string, u
         byModel: [...stats.byModel.entries()].map(([modelId, row]) => ({ modelId, requests: row.requests, credits: Math.round(row.credits * 1e6) / 1e6 })),
       },
       probes,
-      upstream: region === 'cn' ? 'https://copilot.tencent.com' : 'https://www.workbuddy.ai · https://www.codebuddy.ai',
+      upstream: 'https://copilot.tencent.com',
     }
   }
 

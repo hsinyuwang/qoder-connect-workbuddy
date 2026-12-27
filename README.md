@@ -135,7 +135,7 @@ curl http://127.0.0.1:17890/health
 
 面板是 Qoder **应用型插件（MCP Apps `2026-01-26`）**：单文件 `templates/panel.html`（内联 CSS/JS，零外部资源），通过 MCP 服务器 `resources/read` 提供、`tools/call` 读写，数据全部落在 `config.json` 与插件 vault（不使用页面 localStorage 当持久层）。
 
-**入口**（Qoder Desktop；`global` / `thread` / `settings` 三个入口已声明）：
+**入口**（Qoder Desktop；`global` / `thread` / `settings` 为宿主入口协议标识）：
 
 - **扩展 → 插件 → Qoder Connect WorkBuddy**（本地 Plugin 分组，插件设置页）
 - 左下角 **更多 → WorkBuddy 设置**（全局主视图）
@@ -263,7 +263,7 @@ WorkBuddy
   "catalog": { "ttlMs": 600000 }   // 模型目录缓存时长
 ```
 
-> 配置 Schema **v3**（v0.4.0 起）：仅支持单个 CN 网关区域，移除 `defaultRegion` 与 `global` 配置；旧字段不再读取。
+> 配置 Schema **v3**（v0.4.0 起）：仅支持单个网关区域；旧的多区域配置字段不再读取。
 
 配置热生效：`gateway.apiKey`、`regions.cn.*`（开关/指定账号/启用模型/图片开关/上下文预算/账号池与自动任务）在网关下一次请求或轮询即生效；
 `gateway.port/host` 需修改 config.json 并 `stop` 后 `start`；`request.*` 在面板保存后标注「重启网关后生效」。

@@ -571,7 +571,6 @@ const CONFIG_PATH = '/v3/config'
  * three CN hosts, under both the CLI and the app user agent: byte-identical),
  * so it is asked as the chat channel's own identity.
  *
- * against `www.workbuddy.ai` answers 404 `Route Not Found` (as do the four
  * neighbouring spellings tried under both POST and GET), while the same
  * credential reads that gateway's `/v3/config` normally and finds no load field
  * on any model. {@link WorkBuddyUpstreamClient.fetchModelBusy} is therefore
@@ -1843,10 +1842,8 @@ export function parseUpstreamErrorDetail(body: string): UpstreamErrorDetail | un
 /**
  * Region for a login domain; an empty domain means CN (matching upstream tooling).
  *
- * AI desktop app signs in at `workbuddy.ai`, while the CodeBuddy CLI signs the
  * credential file, issue #4). Both are served by the same gateway stack — a
  * read-only probe shows `/v3/config` answering HTTP 200 with the same JSON
- * `codebuddy.ai` spelling sent those tokens to the CN gateway, which rejected
  * them at the openresty layer with an HTML 401.
  */
 export function regionOf(_domain: string): WorkBuddyRegion {
@@ -2362,7 +2359,6 @@ const ATTRIBUTION_CLIENT_NAME = 'WorkBuddy'
 /**
  * `Accept-Language`：按账号域切。
  *
- * 一个中文账号发 `en-US` 是"这台机器换了语言"，而语言是设备指纹里最廉价、
  * 也最常被用来做聚类的一维——顺手对齐没有成本。
  */
 function acceptLanguageOf(credential: WorkBuddyCredential): string {
@@ -2612,7 +2608,6 @@ function billingHeaders(
 /**
  * 生图请求头。
  *
- * 实测口径（2026-10-21，国内区）：`Authorization: Bearer` + `X-Product: SaaS` +
  * 用户/企业/域三连 + 会话身份三连 + `PRODUCT_UA`，在 `copilot.tencent.com` 与
  * `www.workbuddy.cn` 两个入口都返回 200。刻意**不带** `Origin` / `Referer`：
  * 探针当时没带，带了只是多一个可能被网关拒掉的变量，没有收益。
@@ -5961,7 +5956,6 @@ export class WorkBuddyUpstreamClient {
   /**
    * CN 网关 base（issue #220）。空 = 用内置常量，即 #220 之前的行为逐字节不变。
    *
-   * `codebuddy.ai`），因为国际 token 跨品牌互不通用，那里没有"换一个同构主机"
    * 这回事。返回值必须已由 `resolveCnGateway` 的允许清单校验过，这个类不重新校验。
    */
   private readonly cnBaseOf: () => string
@@ -6388,15 +6382,11 @@ export class WorkBuddyUpstreamClient {
   /**
    * 读该账号所属区的产品配置，返回**全部**媒体模型（图 + 视频，按 tag 区分）。
    *
-   * 走的是和 {@link fetchModels} 同一条 `/v3/config`（国内区与国际区都答），
    * 区别只在这里保留 `data.models` 的媒体条目、而不是投影成 CLI 聊天目录。
    * 两区实测（2026-10-25，同日各跑一次只读探针）：
-   *   - 国内区 61 条模型 / 17 条带 tag：`hunyuan-image-alpha`（`text-to-image`）、
    *     `hunyuan-image-alpha-edit`（`image-to-image`）、`kling-video-v3` 与
    *     `minimax-video-h3`（`text-to-video` + `image-to-video`）。
-   *   - 国际区 29 条 / 7 条带 tag：`hy-image-3.5`（`text-to-image` +
    *     `image-to-image`）、`kling-video-v3`（两种视频 tag）。
-   * 两边目录完全不重叠，所以「国际区一条都没有」是 2026-10-21 的旧观测，
    * 已经过期 —— 目录真的没标时才返回空数组（而不是编一个模型出来）。
    *
    * 返回的是**未分组**的全集：谁要 `text-to-image` 就自己按 tag 过滤
@@ -6406,7 +6396,6 @@ export class WorkBuddyUpstreamClient {
    * 这是一次 EXTRA 读取，不是「复用目录那一次」：`fetchModels` 的结果被投影成
    * 聊天目录就丢掉了媒体标签，所以这里必须再读一遍同一份文档。它是只读 GET、
    * 不花积分，且工具侧有 5 分钟缓存，但「零新增请求」的说法不成立，别那么写。
-   * 国内区与 {@link fetchModels} 一样走 `/v3` → `/v2` 降级：上游一旦不答
    * `/v3`，聊天目录会降级而这里不能变成一个原始异常。
    */
   async fetchMediaModels(
@@ -6465,7 +6454,6 @@ export class WorkBuddyUpstreamClient {
    *
    * 端点、请求体、响应解析全部照抄官方 CLI 的 ImageService（见 `image-gen.ts`
    * 的模块注释）。产物是 24 小时有效的 COS 签名 URL；实扣积分随区与模型不同
-   * （国内区 `hunyuan-image-alpha` 5.71、国际区 `hy-image-3.5` 0.03），
    * 只在响应的 `data.usage.credit` 里给出，调用方按实际值回报。
    *
    * 失败分两层：HTTP 非 2xx 交给 {@link describeImageFailure} 翻成带 code 的
@@ -6502,7 +6490,6 @@ export class WorkBuddyUpstreamClient {
    *
    * 端点换成官方 CLI `ImageService.editImage` 用的 `/v2/images/edits`，请求体是
    * 生图那一套 + `image`（**必须是 data URL 字符串数组**）+ 可选 `input_fidelity`。
-   * 2026-10-25 国际区实测：`hy-image-3.5` + 一张 712×962 的截图 → 200、code 0、
    * 一张 COS 签名 URL、`credit 0.03`。
    *
    * `image` 的形态由调用方（工具层）负责规整成 data URL——这一层只发请求、

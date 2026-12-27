@@ -9,7 +9,6 @@
  * the user picks another level — so it reads as "this model is broken" rather
  * than "this one setting is invalid".
  *
- * Measured on 3.4.4 across both gateways (`workbuddy.ai` and `codebuddy.cn`):
  * 18 accept `off` and 10 refuse it (9 unique ids, listed in
  * {@link REFUSES_OFF_MODEL_IDS}), and every OTHER effort value
  * (`minimal`/`low`/`medium`/`high`/`xhigh`/`max`) plus omitting the field
