@@ -187,7 +187,9 @@ export class RecoveryStream {
         this.push(this.decoder.decode(chunk as Buffer, { stream: true }))
       }
     } catch (error: unknown) {
-      this.logger?.warn('qoder-connect-workbuddy: upstream stream failed mid-flight', error)
+      const aborted = error instanceof Error
+        && (error.name === 'AbortError' || (error as { code?: unknown }).code === 'ABORT_ERR' || /aborted|cancelled/i.test(error.message))
+      if (!aborted) this.logger?.warn('qoder-connect-workbuddy: upstream stream failed mid-flight', error)
     }
     const tail = this.carry
     this.carry = ''
