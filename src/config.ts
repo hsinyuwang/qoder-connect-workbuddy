@@ -73,6 +73,8 @@ export interface WorkBuddyRegionConfig {
   growthRedeem: boolean
   /** Light today's "active" heatmap cell automatically. */
   growthActivity: boolean
+  /** Advance the Buddy cat travel state machine automatically (CN growth job). */
+  growthTravel: boolean
   /** Refresh renewable credentials inside the early-refresh window. */
   refreshCredentials: boolean
 }
@@ -146,6 +148,7 @@ function baseRegionConfig(): WorkBuddyRegionConfig {
     autoCheckin: false,
     growthRedeem: false,
     growthActivity: false,
+    growthTravel: false,
     refreshCredentials: true,
   }
 }
@@ -182,6 +185,7 @@ function parseRegionConfig(
     autoCheckin: bool(raw['autoCheckin'], defaults.autoCheckin),
     growthRedeem: bool(raw['growthRedeem'], defaults.growthRedeem),
     growthActivity: bool(raw['growthActivity'], defaults.growthActivity),
+    growthTravel: bool(raw['growthTravel'], defaults.growthTravel),
     refreshCredentials: bool(raw['refreshCredentials'], defaults.refreshCredentials),
   }
 }

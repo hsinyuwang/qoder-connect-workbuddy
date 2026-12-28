@@ -41,11 +41,13 @@ export async function runPanelAction(
   switch (action) {
     case 'checkin':
     case 'redeem-growth':
-    case 'activate-today': {
-      const map: Record<string, 'checkin' | 'redeemGrowth' | 'activateToday'> = {
+    case 'activate-today':
+    case 'travel': {
+      const map: Record<string, 'checkin' | 'redeemGrowth' | 'activateToday' | 'travel'> = {
         'checkin': 'checkin',
         'redeem-growth': 'redeemGrowth',
         'activate-today': 'activateToday',
+        'travel': 'travel',
       }
       const flag = map[action]!
       const entries = await runSweep(ctx.config, ctx.stacks, ctx.logger, {

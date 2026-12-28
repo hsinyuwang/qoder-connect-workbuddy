@@ -26,7 +26,8 @@ Qoder CN / Qoder Desktop / CLI
         ├─ auth.ts           插件凭据库（vault、续期、设备身份绑定）
         ├─ upstream.ts       WorkBuddy 上游协议客户端（唯一出网点）
         ├─ catalog.ts       模型目录（静态兜底 + 实时缓存）
-        ├─ automation.ts    当日任务（签到 / 成长 / 后台续期）
+        ├─ automation.ts    当日任务（签到 / 成长 / 猫猫旅行 / 后台续期）
+        ├─ growth-travel.ts  Buddy 猫猫旅行状态机（只读旅行中 / 到达先领奖 / 空闲再派出）
         ├─ gateway.ts       本地 HTTP 服务 + 账号调度 + 统计接口
         ├─ mcp.ts           MCP 工具定义与调用转发
         ├─ updater.ts       GitHub Releases 原地更新
@@ -66,6 +67,7 @@ Qoder CN / Qoder Desktop / CLI
       "autoCheckin": false,
       "growthRedeem": false,
       "growthActivity": false,
+      "growthTravel": false,
       "refreshCredentials": true
     }
   },

@@ -12,7 +12,7 @@ import { buildSnapshot } from './snapshot.ts'
 
 const REQUEST_KEYS = new Set(['keepPromptLast', 'channelPerturbation', 'usageIdentity', 'wireProfile', 'sessionTitleModel'])
 const REGION_POOL_KEYS = new Set(['enabled', 'creditFloor', 'mode', 'order', 'selected'])
-const REGION_FLAG_KEYS = new Set(['autoCheckin', 'growthRedeem', 'growthActivity', 'refreshCredentials'])
+const REGION_FLAG_KEYS = new Set(['autoCheckin', 'growthRedeem', 'growthActivity', 'growthTravel', 'refreshCredentials'])
 const REGION_KEYS = new Set(['enabled', 'accountId', 'enabledModelIds', 'imageModelIds', 'contextBudgets', 'disabledModels', ...REGION_FLAG_KEYS])
 
 function asStringArray(value: unknown, key: string, allowNull: boolean): string[] | null {

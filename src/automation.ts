@@ -14,10 +14,11 @@ import type { QoderWorkBuddyConfig } from './config.ts'
 import { activateGrowth } from './growth-acp.ts'
 import { preferredAccountName, type WorkBuddyCredential } from './auth.ts'
 import type { StackLogger, WorkBuddyStack } from './stack.ts'
-import type { WorkBuddyRegion } from './upstream.ts'
+import { isTravelNoBuddyError, type WorkBuddyRegion } from './upstream.ts'
+import { advanceTravel } from './growth-travel.ts'
 import { AUTOMATION } from './constants.ts'
 
-export type AutomationAction = 'checkin' | 'redeem-growth' | 'activate-today'
+export type AutomationAction = 'checkin' | 'redeem-growth' | 'activate-today' | 'travel'
 
 export interface AutomationEntry {
   region: WorkBuddyRegion
@@ -37,6 +38,8 @@ export interface SweepOptions {
   checkin?: boolean
   redeemGrowth?: boolean
   activateToday?: boolean
+  /** Advance the Buddy cat travel state machine (CN growth job). */
+  travel?: boolean
 }
 
 
@@ -194,6 +197,32 @@ export async function runSweep(
         }
         await sleep(GAP_MS)
       }
+
+      if (options.travel === true) {
+        try {
+          const result = await advanceTravel(credential, {
+            readStatus: c => stack.client.fetchTravelStatus(c),
+            readLocations: c => stack.client.fetchTravelConfig(c),
+            depart: (c, id) => stack.client.departTravel(c, id),
+            claim: (c, id) => stack.client.claimTravel(c, id),
+            isNoBuddy: isTravelNoBuddyError,
+          })
+          const status = result.reason === undefined ? result.status : `${result.status}:${result.reason}`
+          entries.push({
+            region,
+            accountId: account.id,
+            accountName: name,
+            action: 'travel',
+            ok: result.status !== 'failed',
+            status,
+            ...result.credit === undefined ? {} : { credit: result.credit },
+            ...result.message === undefined ? {} : { detail: result.message.slice(0, 200) },
+          })
+        } catch (error: unknown) {
+          entries.push({ region, accountId: account.id, accountName: name, action: 'travel', ok: false, status: 'failed', detail: error instanceof Error ? error.message.slice(0, 200) : String(error) })
+        }
+        await sleep(GAP_MS)
+      }
     }
   }
   if (entries.length > 0) {
@@ -262,17 +291,18 @@ export function startAutomationScheduler(
 
   const tick = async (): Promise<void> => {
     if (stopped || running) return
-    const enabledActions = (_region: WorkBuddyRegion): { checkin: boolean; redeem: boolean; activate: boolean; refresh: boolean } => {
+    const enabledActions = (_region: WorkBuddyRegion): { checkin: boolean; redeem: boolean; activate: boolean; travel: boolean; refresh: boolean } => {
       const rc = config.regions.cn
       return {
         checkin: rc.autoCheckin === true,
         redeem: rc.growthRedeem === true,
         activate: rc.growthActivity === true,
+        travel: rc.growthTravel === true,
         refresh: rc.refreshCredentials !== false,
       }
     }
     const initialFlags = enabledActions('cn')
-    if (!initialFlags.checkin && !initialFlags.redeem && !initialFlags.activate && !initialFlags.refresh) return
+    if (!initialFlags.checkin && !initialFlags.redeem && !initialFlags.activate && !initialFlags.travel && !initialFlags.refresh) return
     running = true
     try {
       const state = await readState()
@@ -283,6 +313,7 @@ export function startAutomationScheduler(
         if (flags.checkin) pending.push({ action: 'checkin', option: { checkin: true } })
         if (flags.redeem) pending.push({ action: 'redeem-growth', option: { redeemGrowth: true } })
         if (flags.activate) pending.push({ action: 'activate-today', option: { activateToday: true } })
+        if (flags.travel) pending.push({ action: 'travel', option: { travel: true } })
         if (pending.length === 0 && !flags.refresh) continue
         let accounts
         try {
@@ -300,13 +331,15 @@ export function startAutomationScheduler(
         for (const { action, option } of pending) {
           const accountIds = accounts
             .filter(account => !(action === 'checkin' && account.enterprise))
-            .filter(account => state.done[stateKey(action, region, account.id)] === undefined)
+            .filter(account => action === 'travel' || state.done[stateKey(action, region, account.id)] === undefined)
             .map(account => account.id)
           if (accountIds.length === 0) continue
           const results = await runSweep(config, stacks, logger, { ...option, region, accountIds })
           for (const entry of results) {
             // Only terminal outcomes are marked done: failures retry next tick.
-            if (entry.ok) {
+            // Travel is re-evaluated on every tick (traveling is read-only and
+            // arrived trips must be claimed as soon as they land).
+            if (entry.ok && entry.action !== 'travel') {
               state.done[stateKey(entry.action, entry.region, entry.accountId)] = { atMs: Date.now(), status: entry.status }
             }
           }

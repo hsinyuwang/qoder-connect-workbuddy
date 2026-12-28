@@ -1,5 +1,16 @@
 # 更新日志
 
+## 0.5.0
+
+### Features
+
+- 移植参考项目（5.43.4）的猫猫旅行（`growthTravel`）：
+  - 新增上游接口 `fetchTravelStatus / fetchTravelConfig / departTravel / claimTravel`（`/v2/activity/growth/buddy/travel/{status,config,depart,claim}`，读写回退裸路径；403 `no active buddy` 视为正常跳过而非凭据拒绝）；
+  - 新增 `src/growth-travel.ts` 状态机：旅行中只读并报告 ETA（`arrive_at - server_now`）；到达先领奖，确认领奖成功后才重读状态并允许空闲且 `daily_limit_reached === false` 时再派出；未知配额、未确认领奖、空状态一律不写；
+  - 配置新增 `regions.cn.growthTravel`（默认关）；自动任务按 20 分钟 tick 持续评估（旅行中只读、到达即领），手动「猫猫旅行勾选的账号」按钮与面板开关同步接入；
+  - 面板保存白名单允许 `regions.cn.growthTravel`；新增 `tests/growth-travel.test.ts`（3 个测试）。
+  - 测试总数 62，全部通过。
+
 ## 0.4.4
 
 - 全仓库残留清零（CN 单区域）：

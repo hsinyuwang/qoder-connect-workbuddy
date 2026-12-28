@@ -142,7 +142,7 @@ const App = {
     })
     return this.request('ui/initialize', {
       protocolVersion: '2026-01-26',
-      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.4.4' },
+      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.5.0' },
       appCapabilities: {},
     }).then((result) => {
       this.hostContext = (result && result.hostContext) || {}
@@ -479,6 +479,8 @@ function viewAccounts() {
     '开启：插件每天为池内每个账号兑换上游标记为可领的连签档位，已领的档位跳过，因此重复运行不会重复写。')
   html += toggleRow('regions.' + region + '.growthActivity', regionCfg.growthActivity === true, '自动点亮「今日活跃」',
     '开启：插件每天通过控制台会话为池内每个账号发一条简短对话，点亮「今日活跃」。这会消耗少量积分；今日已活跃的账号不会发。')
+  html += toggleRow('regions.' + region + '.growthTravel', regionCfg.growthTravel === true, '自动猫猫旅行',
+    '开启：插件定期为勾选进池的账号推进 Buddy 猫猫旅行（已到达先领奖、空闲且当日次数未满再派出）；旅行中只读不写，奖励积分以账号实际旅行结果为准。账号未领养 Buddy 时跳过。')
   html += '<div class="row-tools"><label class="toggle-label" for="pool-credit-floor">积分安全线（creditFloor）</label>' +
     '<input id="pool-credit-floor" type="number" min="0" step="1" data-pool-floor="' + esc(region) + '" value="' + esc(pool.creditFloor ?? 0) + '" style="width:96px">' +
     '<span class="faint">低于此剩余积分的账号不参与排队；0 = 不设门槛（修改后失焦/回车保存）</span></div>'
@@ -501,6 +503,7 @@ function viewAccounts() {
     '<button class="btn primary" data-action="batch-checkin" ' + (checkedCount === 0 || S.busy ? 'disabled' : '') + '>签到勾选的账号</button>' +
     '<button class="btn" data-action="batch-redeem" ' + (checkedCount === 0 || S.busy ? 'disabled' : '') + '>兑换勾选的账号</button>' +
     '<button class="btn" data-action="batch-activate" ' + (checkedCount === 0 || S.busy ? 'disabled' : '') + '>点亮勾选的账号</button>' +
+    '<button class="btn" data-action="batch-travel" ' + (checkedCount === 0 || S.busy ? 'disabled' : '') + '>猫猫旅行勾选的账号</button>' +
     '<button class="btn" data-action="batch-probe" ' + (checkedCount === 0 || S.busy ? 'disabled' : '') + '>测试勾选的账号</button>' +
     '<span class="spacer"></span>' +
     '<button class="btn" data-action="login-start" ' + (S.busy || S.login ? 'disabled' : '') + '>+ 登录多账号（浏览器 OAuth）</button>' +
@@ -983,6 +986,7 @@ viewEl.addEventListener('click', (event) => {
   if (action === 'batch-checkin') { void batch('checkin', r); return }
   if (action === 'batch-redeem') { void batch('redeem-growth', r); return }
   if (action === 'batch-activate') { void batch('activate-today', r); return }
+  if (action === 'batch-travel') { void batch('travel', r); return }
   if (action === 'batch-probe') { void batchProbe(r); return }
   if (action === 'rescan-accounts') {
     void runAction('rescan-accounts', { region: S.region }).then(d => {
@@ -1073,7 +1077,7 @@ async function batch(action, r) {
   const ids = selectedAccountIds(r, r.accounts)
   if (ids.length === 0) { toast('先勾选至少一个账号', 'err'); return }
   const data = await runAction(action, { region: S.region, accountIds: ids })
-  if (data && data.entries) updateLastResult(data.entries, { checkin: '签到结果', 'redeem-growth': '兑换结果', 'activate-today': '点亮结果' }[action] || '结果')
+  if (data && data.entries) updateLastResult(data.entries, { checkin: '签到结果', 'redeem-growth': '兑换结果', 'activate-today': '点亮结果', 'travel': '猫猫旅行结果' }[action] || '结果')
 }
 
 async function batchProbe(r) {
