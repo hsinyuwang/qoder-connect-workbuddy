@@ -244,6 +244,8 @@ WorkBuddy
         "enabled": true,          // 启用账号池自动换号
         "creditFloor": 0,         // 低于此积分的账号不参与排队（0 = 不设门槛）
         "mode": "auto",           // auto（自动排序）| manual（按 order 手动排序）
+        "cascadeGuard": true,     // 6004 连锁限流保护：确认后暂停模型并递增冷却 5/10/20/40/60 分钟，不向其他账号重放
+        "autoWaitForReset": false // 可选：等待重置（最长 5 小时）后原账号重试一次
         "order": ["…"],           // 可选：手动账号顺序
         "selected": ["…"]         // 可选：勾选参与池轮换/批量操作的账号；缺省 = 全部；["__none__"] = 全不选
       },
@@ -310,7 +312,7 @@ WorkBuddy
 ```bash
 node scripts/build.mjs          # src/*.ts → lib/*.js（零依赖：Node 内置 stripTypeScriptTypes）
 node scripts/build.mjs --check  # 校验 lib/ 与 src/ 同步
-node scripts/run-tests.mjs      # 62 个测试（config / gateway / MCP / panel / ops / plugin-login / usage-stats / updater / catalog-cache / prompts / growth-travel；全部使用假上游且与真实凭据隔离）
+node scripts/run-tests.mjs      # 64 个测试（config / gateway / MCP / panel / ops / plugin-login / usage-stats / updater / catalog-cache / prompts / growth-travel / cascade-guard；全部使用假上游且与真实凭据隔离）
 node scripts/check-pii.mjs      # 隐私扫描（发布门禁）
 ```
 
@@ -359,7 +361,7 @@ node scripts/check-pii.mjs      # 隐私扫描（发布门禁）
 
 仓库内置两个工作流（`.github/workflows/`）：
 
-- **CI**（`ci.yml`）：push 到 `main` / PR 时跑 `build --check`、62 个测试、隐私扫描与插件校验。
+- **CI**（`ci.yml`）：push 到 `main` / PR 时跑 `build --check`、64 个测试、隐私扫描与插件校验。
 - **Release**（`release.yml`）：
   - 推送 `v*` tag → 校验三处版本号一致且 tag 等于 `v<version>`，构建、测试、打包
     `qoder-connect-workbuddy-<version>.zip` 与 `SHA256SUMS`，用 `CHANGELOG.md` 对应版本段落

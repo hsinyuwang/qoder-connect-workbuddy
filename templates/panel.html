@@ -142,7 +142,7 @@ const App = {
     })
     return this.request('ui/initialize', {
       protocolVersion: '2026-01-26',
-      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.5.0' },
+      appInfo: { name: 'qoder-connect-workbuddy-panel', version: '0.6.0' },
       appCapabilities: {},
     }).then((result) => {
       this.hostContext = (result && result.hostContext) || {}
@@ -471,6 +471,10 @@ function viewAccounts() {
   html += '<div class="hint">以下开关由本地网关与面板共同读取，修改后即时生效。</div>'
   html += toggleRow('regions.' + region + '.pool.enabled', pool.enabled !== false, '启用账号池',
     '开启：由账号池为每次请求挑号；只有可换号的失败才换下一个——请求本身不合法、模型繁忙、平台排队、渠道校验这四类不换（换号只会为同一个拒绝白烧一次配额）。关闭：你选的账号服务每一次请求，失败如实报错。')
+  html += toggleRow('regions.' + region + '.pool.cascadeGuard', pool.cascadeGuard !== false, '6004 连锁限流保护',
+    '开启：确认上游 6004 后暂停该模型，冷却按 5/10/20/40/60 分钟递增并跨会话持久化，不向其他账号重放；成功请求后解除。关闭：按普通限流换号/冷却处理。')
+  html += toggleRow('regions.' + region + '.pool.autoWaitForReset', pool.autoWaitForReset === true, '等待限流重置后重试一次（最长 5 小时）',
+    '开启：遇 6004 且重置时间在 5 小时内时，保持请求等待重置后原账号重试一次（期间可随时取消）；关闭：立即返回限流提示。')
   html += toggleRow('regions.' + region + '.autoCheckin', regionCfg.autoCheckin === true, '每天自动签到',
     '开启：插件在后台为勾选进池的账号领取每日签到，一天一次（奖励积分以账号实际签到结果为准）。它先读状态、已签到的不重复领取，所以重启也不会多领。关闭：不点按钮就什么都不会发生。漏一天会断连签。')
   html += toggleRow('regions.' + region + '.refreshCredentials', regionCfg.refreshCredentials !== false, '自动刷新即将过期的登录',

@@ -11,7 +11,7 @@ import { configRevision, isRecord } from './utils.ts'
 import { buildSnapshot } from './snapshot.ts'
 
 const REQUEST_KEYS = new Set(['keepPromptLast', 'channelPerturbation', 'usageIdentity', 'wireProfile', 'sessionTitleModel'])
-const REGION_POOL_KEYS = new Set(['enabled', 'creditFloor', 'mode', 'order', 'selected'])
+const REGION_POOL_KEYS = new Set(['enabled', 'creditFloor', 'mode', 'order', 'selected', 'cascadeGuard', 'autoWaitForReset'])
 const REGION_FLAG_KEYS = new Set(['autoCheckin', 'growthRedeem', 'growthActivity', 'growthTravel', 'refreshCredentials'])
 const REGION_KEYS = new Set(['enabled', 'accountId', 'enabledModelIds', 'imageModelIds', 'contextBudgets', 'disabledModels', ...REGION_FLAG_KEYS])
 
@@ -71,6 +71,9 @@ export async function applyPanelSet(
       if (field === 'enabled') {
         if (typeof value !== 'boolean') throw new OpError(`${key} must be a boolean`, 'invalid_args', 400)
         target['enabled'] = value
+      } else if (field === 'cascadeGuard' || field === 'autoWaitForReset') {
+        if (typeof value !== 'boolean') throw new OpError(`${key} must be a boolean`, 'invalid_args', 400)
+        target[field] = value
       } else if (field === 'creditFloor') {
         if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw new OpError(`${key} must be a non-negative number`, 'invalid_args', 400)
         target['creditFloor'] = value

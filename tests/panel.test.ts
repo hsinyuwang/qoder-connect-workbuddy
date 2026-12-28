@@ -347,7 +347,7 @@ test('panel tabs do not duplicate the same settings (each control has one home)'
   const buildCapPatch = functionBody(html, 'buildCapPatch')
 
   // 账号池开关 / 排序模式 / 自动任务 / 积分安全线 are per-region and belong to the 账号 tab only.
-  for (const key of ['.pool.enabled', 'pool.mode', '.autoCheckin', '.refreshCredentials', '.growthRedeem', '.growthActivity', '.growthTravel', 'pool.creditFloor']) {
+  for (const key of ['.pool.enabled', 'pool.mode', '.autoCheckin', '.refreshCredentials', '.growthRedeem', '.growthActivity', '.growthTravel', 'pool.cascadeGuard', 'pool.autoWaitForReset', 'pool.creditFloor']) {
     assert.ok(accounts.includes(key), `账号 tab should own ${key}`)
     assert.equal(capabilities.includes(key), false, `能力 tab must not duplicate ${key}`)
     assert.equal(ensureCapDraft.includes(key), false, `能力 draft must not carry ${key}`)

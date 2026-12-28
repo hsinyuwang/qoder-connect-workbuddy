@@ -43,6 +43,10 @@ export interface WorkBuddyRegionPoolConfig {
    * actions). ABSENT = all listed accounts; the sentinel `__none__` means none.
    */
   selected?: string[]
+  /** Pause the model after a confirmed upstream 6004 instead of failing over (default true). */
+  cascadeGuard: boolean
+  /** Wait up to 5 hours for a cascade reset and retry the same account once (default false). */
+  autoWaitForReset: boolean
 }
 
 export interface WorkBuddyRegionConfig {
@@ -144,7 +148,7 @@ function stringList(value: unknown): string[] | undefined {
 function baseRegionConfig(): WorkBuddyRegionConfig {
   return {
     enabled: true,
-    pool: { enabled: true, creditFloor: 0, mode: 'auto' },
+    pool: { enabled: true, creditFloor: 0, mode: 'auto', cascadeGuard: true, autoWaitForReset: false },
     autoCheckin: false,
     growthRedeem: false,
     growthActivity: false,
@@ -179,6 +183,8 @@ function parseRegionConfig(
       enabled: bool(rawPool['enabled'], defaults.pool.enabled),
       creditFloor: Math.max(0, num(rawPool['creditFloor'], defaults.pool.creditFloor)),
       mode: poolMode,
+      cascadeGuard: bool(rawPool['cascadeGuard'], defaults.pool.cascadeGuard),
+      autoWaitForReset: bool(rawPool['autoWaitForReset'], defaults.pool.autoWaitForReset),
       ...order === undefined ? {} : { order },
       ...selected === undefined ? {} : { selected },
     },

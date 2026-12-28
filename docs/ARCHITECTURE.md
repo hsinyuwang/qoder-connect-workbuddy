@@ -27,6 +27,7 @@ Qoder CN / Qoder Desktop / CLI
         ├─ upstream.ts       WorkBuddy 上游协议客户端（唯一出网点）
         ├─ catalog.ts       模型目录（静态兜底 + 实时缓存）
         ├─ automation.ts    当日任务（签到 / 成长 / 猫猫旅行 / 后台续期）
+        ├─ cascade-guard.ts  6004 连锁限流保护（模型级暂停 + 递增冷却 + 跨会话文件锁）
         ├─ growth-travel.ts  Buddy 猫猫旅行状态机（只读旅行中 / 到达先领奖 / 空闲再派出）
         ├─ gateway.ts       本地 HTTP 服务 + 账号调度 + 统计接口
         ├─ mcp.ts           MCP 工具定义与调用转发
@@ -63,7 +64,7 @@ Qoder CN / Qoder Desktop / CLI
   "regions": {
     "cn": {
       "enabled": true,
-      "pool": { "enabled": true, "creditFloor": 0, "mode": "auto" },
+      "pool": { "enabled": true, "creditFloor": 0, "mode": "auto", "cascadeGuard": true, "autoWaitForReset": false },
       "autoCheckin": false,
       "growthRedeem": false,
       "growthActivity": false,

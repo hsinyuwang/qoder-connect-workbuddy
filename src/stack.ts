@@ -49,6 +49,9 @@ import {
 } from './upstream.ts'
 import type { WorkBuddyDeviceProfileLookup } from './device-profile.ts'
 import type { WorkBuddyRegionConfig } from './config.ts'
+import { createCascadeGuard, pauseFailureMessage, type CascadeGuard, type CascadePause } from './cascade-guard.ts'
+import { businessCodeOf } from './upstream.ts'
+import { parseUpstreamResetAt } from './probe.ts'
 import { CREDITS_TTL_MS } from './constants.ts'
 
 /** Minimal logger surface; never writes to stdout (reserved for the MCP protocol). */
@@ -175,7 +178,7 @@ export interface StackOptions {
     channelPerturbation?: 'off' | 'failure' | 'always'
   }
   /** Legacy fallback for the pool policy when regionConfig.pool is absent. */
-  pool?: { enabled?: boolean; creditFloor?: number; order?: readonly string[]; mode?: 'auto' | 'manual'; selected?: readonly string[] }
+  pool?: { enabled?: boolean; creditFloor?: number; order?: readonly string[]; mode?: 'auto' | 'manual'; selected?: readonly string[]; cascadeGuard?: boolean; autoWaitForReset?: boolean }
   /** Region switch + explicit selection + this region's pool/automation preferences. */
   regionConfig?: WorkBuddyRegionConfig
   /** Whether renewable credentials inside the early-refresh window may refresh (live read). */
@@ -188,6 +191,8 @@ export interface StackOptions {
   client?: WorkBuddyUpstreamClient
   catalog?: WorkBuddyCatalog
   deviceProfiles?: WorkBuddyDeviceProfileLookup
+  /** Test seam for the cascade guard sidecar. */
+  cascadeGuard?: CascadeGuard
 }
 
 export class WorkBuddyStack {
@@ -203,6 +208,9 @@ export class WorkBuddyStack {
   private poolOrder: readonly string[] | undefined
   private poolMode: 'auto' | 'manual'
   private poolSelected: readonly string[] | undefined
+  private poolCascadeGuard: boolean
+  private poolAutoWaitForReset: boolean
+  private readonly guard: CascadeGuard
   private regionConfig: WorkBuddyRegionConfig
   private readonly catalogTtlMs: number
   private readonly failoverGapMs: number
@@ -230,6 +238,7 @@ export class WorkBuddyStack {
     this.region = options.region
     this.logger = options.logger ?? { warn: () => undefined, error: () => undefined }
     this.channelPerturbation = options.request?.channelPerturbation ?? 'failure'
+    this.guard = options.cascadeGuard ?? createCascadeGuard({ warn: text => this.logger.warn(text) })
     const regionConfig: WorkBuddyRegionConfig = options.regionConfig ?? {
       enabled: true,
       pool: {
@@ -242,6 +251,7 @@ export class WorkBuddyStack {
       autoCheckin: false,
       growthRedeem: false,
       growthActivity: false,
+      growthTravel: false,
       refreshCredentials: true,
     }
     this.regionConfig = regionConfig
@@ -293,12 +303,14 @@ export class WorkBuddyStack {
   }
 
   /** Apply a changed pool policy (panel save / config hot reload). */
-  applyPoolConfig(pool: { enabled?: boolean; creditFloor?: number; order?: readonly string[]; mode?: 'auto' | 'manual'; selected?: readonly string[] } | undefined): void {
+  applyPoolConfig(pool: { enabled?: boolean; creditFloor?: number; order?: readonly string[]; mode?: 'auto' | 'manual'; selected?: readonly string[]; cascadeGuard?: boolean; autoWaitForReset?: boolean } | undefined): void {
     this.poolEnabled = pool?.enabled !== false
     this.creditFloor = pool?.creditFloor ?? 0
     this.poolOrder = pool?.order
     this.poolMode = pool?.mode === 'manual' ? 'manual' : 'auto'
     this.poolSelected = pool?.selected
+    this.poolCascadeGuard = pool?.cascadeGuard !== false
+    this.poolAutoWaitForReset = pool?.autoWaitForReset === true
   }
 
   regionEnabled(): boolean {
@@ -653,6 +665,46 @@ export class WorkBuddyStack {
     }
     this.noteRequest(modelId)
 
+    const cascadeOn = this.poolCascadeGuard
+    const waitedLimit = 5 * 60 * 60 * 1000
+    const waitForCascade = async (pause: CascadePause): Promise<boolean> => {
+      const delay = pause.until - Date.now()
+      if (delay <= 0) return true
+      if (signal.aborted || delay > waitedLimit) return false
+      return new Promise<boolean>(resolve => {
+        const timer = setTimeout(() => resolve(true), delay)
+        signal.addEventListener('abort', () => { clearTimeout(timer); resolve(false) }, { once: true })
+      })
+    }
+    const pausedOutcome = (pause: CascadePause): ChatOutcome => {
+      const now = Date.now()
+      this.stats.failures += 1
+      void bumpUsageStats(this.region, { failures: 1 })
+      return {
+        ok: false,
+        result: {
+          ok: false,
+          status: 429,
+          kind: 'rate-limited',
+          message: pauseFailureMessage(pause),
+          retryAfter: String(Math.max(1, Math.ceil((pause.until - now) / 1000))),
+        },
+        attempts: 0,
+        triedAccountIds: [],
+      }
+    }
+    let waitedForCascade = false
+    if (cascadeOn) {
+      const pause = await this.guard.check(modelId).catch(() => undefined)
+      if (pause !== undefined) {
+        if (this.poolAutoWaitForReset && await waitForCascade(pause)) {
+          waitedForCascade = true
+        } else {
+          return pausedOutcome(pause)
+        }
+      }
+    }
+
     const startPerturbed = this.channelPerturbation === 'always' || this.channelNeedsPerturbation
     const initialSystemHeaded = this.channelNeedsSystemHead ? forceSystemHead(preparedBody) ?? preparedBody : preparedBody
     const preferred = startPerturbed
@@ -740,6 +792,7 @@ export class WorkBuddyStack {
       let result = await send(credential, preferred)
       result = await rescueChannelReject(credential, result)
       if (result.ok) {
+        if (cascadeOn) void this.guard.success(modelId).catch(() => undefined)
         this.probes.set(accountId, { outcome: 'ok', atMs: Date.now(), modelId })
         this.credits.delete(accountId)
         this.stats.successes += 1
@@ -758,6 +811,46 @@ export class WorkBuddyStack {
       }
       lastFailure = result
       this.recordFailure(accountId, result, modelId)
+      if (cascadeOn && result.kind === 'rate-limited' && businessCodeOf(result.message ?? '') === 6004) {
+        const resetAt = parseUpstreamResetAt(result.message ?? '') ?? 0
+        const pause = await this.guard.limit(modelId, accountId, resetAt).catch(() => undefined)
+        if (pause !== undefined) {
+          const failure = {
+            ...result,
+            status: 429,
+            kind: 'rate-limited' as const,
+            message: pauseFailureMessage(pause),
+            retryAfter: String(Math.max(1, Math.ceil((pause.until - Date.now()) / 1000))),
+          }
+          if (this.poolAutoWaitForReset && !waitedForCascade && await waitForCascade(pause)) {
+            waitedForCascade = true
+            const retried = await rescueChannelReject(credential, await send(credential, preferred))
+            if (retried.ok) {
+              void this.guard.success(modelId).catch(() => undefined)
+              this.probes.set(accountId, { outcome: 'ok', atMs: Date.now(), modelId })
+              this.credits.delete(accountId)
+              this.stats.successes += 1
+              this.stats.failovers += attempts - 1
+              void bumpUsageStats(this.region, { successes: 1, ...attempts > 1 ? { failovers: attempts - 1 } : {} })
+              return {
+                ok: true,
+                response: retried.response,
+                credential,
+                accountId,
+                attempts,
+                ...attempts > 1 && startedOn !== undefined
+                  ? { switchedFrom: startedOn, switchedBecause: switchedBecause ?? '请求失败' }
+                  : {},
+              }
+            }
+            lastFailure = retried
+            this.recordFailure(accountId, retried, modelId)
+            break
+          }
+          lastFailure = failure
+          break
+        }
+      }
       const failover = isFailoverWorthy(result.kind)
       // `model_busy` / `model_tier` / request facts are not account problems:
       // stop here rather than walking the rest of the pool into the same wall.
